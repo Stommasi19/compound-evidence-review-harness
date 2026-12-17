@@ -1,14 +1,16 @@
 """Reproducible paper examples. Only saved reviews use these scripted adapters."""
 
 import argparse
+from contextlib import ExitStack
 from dataclasses import dataclass
 import json
 from pathlib import Path
 import shutil
+from tempfile import TemporaryDirectory
 
 from .config import PACKAGE, public_repository
 from .contracts import Claim, ClaimSet, ReviewInput, Verdict
-from .repository import Evidence
+from .repository import Evidence, EvidenceRepository
 from .review import EvidenceCall, ReviewReport, review
 
 
@@ -117,24 +119,52 @@ class DemoVerifier:
 
 
 def demo_report(example: str = "erk") -> ReviewReport:
+    return _demo_report(example, public_repository())
+
+
+def _demo_report(example: str, repository: EvidenceRepository) -> ReviewReport:
     return review(
-        QUESTIONS[example], public_repository(), DemoDrafter(), DemoVerifier(),
+        QUESTIONS[example], repository, DemoDrafter(), DemoVerifier(),
         mode="saved example · scripted verification",
     )
 
 
 def saved_examples() -> dict:
-    return {key: demo_report(key).model_dump(mode="json") for key in QUESTIONS}
+    repository = public_repository()
+    return {key: _demo_report(key, repository).model_dump(mode="json") for key in QUESTIONS}
+
+
+def _publish(staged: Path, output: Path) -> None:
+    if not output.exists():
+        staged.replace(output)
+        return
+
+    # Publish the data before its consumers. Roll back only files this build replaces.
+    with ExitStack() as rollback:
+        for source in sorted(staged.iterdir(), key=lambda file: file.suffix != ".json"):
+            target = output / source.name
+            if target.is_symlink() or target.exists():
+                backup = staged.parent / source.name
+                shutil.copy2(target, backup, follow_symlinks=False)
+                source.replace(target)
+                rollback.callback(backup.replace, target)
+            else:
+                source.replace(target)
+                rollback.callback(target.unlink)
+        rollback.pop_all()
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build the static, keyless comparison demo.")
     parser.add_argument("--output", type=Path, default=Path("dist"))
     output = parser.parse_args().output
-    shutil.copytree(PACKAGE / "web", output, dirs_exist_ok=True)
     reports = saved_examples()
-    (output / "examples.json").write_text(json.dumps(reports, indent=2), encoding="utf-8")
-    (output / "demo.json").write_text(json.dumps(reports["erk"], indent=2), encoding="utf-8")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent) as tmp:
+        staged = shutil.copytree(PACKAGE / "web", Path(tmp) / "site")
+        (staged / "examples.json").write_text(json.dumps(reports, indent=2), encoding="utf-8")
+        (staged / "demo.json").write_text(json.dumps(reports["erk"], indent=2), encoding="utf-8")
+        _publish(staged, output)
 
 
 if __name__ == "__main__":
