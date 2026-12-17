@@ -51,3 +51,20 @@ class GateTests(unittest.TestCase):
         report = review(REQUEST, public_repository(), FixedDrafter(), verifier, mode="test")
         self.assertEqual({row.assay_type for row in verifier.context}, {"binding", "phosphoproteomics"})
         self.assertFalse(report.decisions[0]["publishable"])
+
+    def test_patent_series_cannot_borrow_control_structure_or_use_prediction_as_binding(self):
+        request = ReviewInput(
+            compounds=["AK-1690", "Pfizer patent series"], protein="STAT6", question="Which has structural evidence?"
+        )
+        ledger = Ledger(public_repository(), request)
+        for compound in request.compounds:
+            ledger.search(compound, request.protein)
+        verifier = CapturingVerifier()
+        claim = Claim(
+            kind="direct_binding", compound="Pfizer patent series", protein="STAT6",
+            statement="The patent series binds STAT6 directly.", evidence_ids=["pdb-9big"],
+        )
+        self.assertEqual(evaluate(claim, ledger, verifier).status, "withheld")
+        claim.evidence_ids = ["ptarmigan-pfizer-sh2", "ptarmigan-pfizer-ranking"]
+        self.assertEqual(evaluate(claim, ledger, verifier).status, "insufficient")
+        self.assertEqual(verifier.context, [])

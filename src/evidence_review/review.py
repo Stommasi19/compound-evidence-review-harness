@@ -122,7 +122,7 @@ def evaluate(claim: Claim, ledger: Ledger, verifier: Verifier) -> Verdict:
     if claim.kind == "direct_binding" and not any(row.assay_type == "binding" for row in cited):
         return Verdict(
             status="insufficient",
-            reason="The cited records contain no binding assay for this claim.",
+            reason="The citations lack direct binding evidence for this compound and target.",
             verifier="ledger",
         )
     # Independently include every record found for the pair, including records
@@ -152,7 +152,7 @@ def review(
         ledger.record("Proposed claim", claim.statement, cited)
         verdict = evaluate(claim, ledger, verifier)
         context = [] if verdict.verifier == "ledger" else ledger.pairs[claim.compound.casefold()]
-        label = "Supported in assay context" if verdict.publishable else f"Held · {verdict.status}"
+        label = "Supported in cited context" if verdict.publishable else f"Held · {verdict.status}"
         ledger.record(
             f"Verification · {label}",
             f"{claim.compound} · {verdict.verifier}. {verdict.reason}",

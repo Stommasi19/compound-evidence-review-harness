@@ -46,7 +46,7 @@ Each completed live web review records its searches, sources, proposed claims, a
 
 GitHub Pages can serve the saved static example. Host the FastAPI service separately for live requests, and put any hosted Jev or provider key in that service's environment. Give reviewers the demo URL or the MCP setup instructions.
 
-Set `EVIDENCE_FILE` to load a CSV with the same columns as the [example](src/evidence_review/data/decryptm.csv). A private evidence export uses the local store. To allow an external provider to receive custom dataset records, the operator must explicitly set `EVIDENCE_ALLOW_REMOTE=1`. The server sends the records needed to evaluate each claim.
+Set `EVIDENCE_FILE` to load a CSV with the same columns as the [example](src/evidence_review/data/public.csv). A private evidence export uses the local store. To allow an external provider to receive custom dataset records, the operator must explicitly set `EVIDENCE_ALLOW_REMOTE=1`. The server sends the records needed to evaluate each claim.
 
 ## Import a DIA-NN protein-group matrix
 

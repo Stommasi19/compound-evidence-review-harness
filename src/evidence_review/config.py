@@ -15,11 +15,11 @@ from .providers import (
 from .repository import SqliteRepository
 
 PACKAGE = Path(__file__).parent
-PUBLIC_DATA = PACKAGE / "data" / "decryptm.csv"
+PUBLIC_DATA = PACKAGE / "data" / "public.csv"
 
 
 def public_repository() -> SqliteRepository:
-    return SqliteRepository.from_csv(PUBLIC_DATA, "decryptM — curated Figure 1G example")
+    return SqliteRepository.from_csv(PUBLIC_DATA, "Curated public evidence")
 
 
 def configured_repository() -> SqliteRepository:

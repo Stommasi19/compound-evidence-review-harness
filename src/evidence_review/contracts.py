@@ -28,7 +28,7 @@ class ReviewInput(BaseModel):
 class Claim(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    kind: Literal["direct_binding", "cellular_response", "reported_assay_observation"]
+    kind: Literal["direct_binding", "cellular_response", "reported_assay_observation", "reported_prediction"]
     compound: str = Field(min_length=1, max_length=100)
     protein: str = Field(min_length=1, max_length=100)
     statement: str = Field(min_length=1, max_length=600)
