@@ -9,9 +9,15 @@ const element = (tag, text, className) => {
 };
 
 function sourceLink(record) {
+  let url;
+  try {
+    url = new URL(record.source_url);
+  } catch {
+    return element("span", record.source_locator);
+  }
+  if (!["http:", "https:"].includes(url.protocol)) return element("span", record.source_locator);
   const link = element("a", record.source_locator);
-  const url = new URL(record.source_url);
-  if (["http:", "https:"].includes(url.protocol)) link.href = url.href;
+  link.href = url.href;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
   return link;
@@ -185,11 +191,14 @@ async function streamReview(body) {
   }
 }
 
-byId("review-form").addEventListener("submit", async (event) => {
+const reviewForm = byId("review-form");
+const submitButton = reviewForm.querySelector("button");
+let deferredSelection = null;
+
+reviewForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const fields = new FormData(event.currentTarget);
-  const button = event.currentTarget.querySelector("button");
-  button.disabled = true;
+  const fields = new FormData(reviewForm);
+  submitButton.disabled = true;
   for (const option of byId("examples").children) {
     option.disabled = true;
     option.removeAttribute("aria-pressed");
@@ -219,16 +228,24 @@ byId("review-form").addEventListener("submit", async (event) => {
   } catch (error) {
     byId("message").textContent = error.message;
   } finally {
-    button.disabled = false;
+    submitButton.disabled = false;
     for (const option of byId("examples").children) option.disabled = false;
+    deferredSelection?.();
+    deferredSelection = null;
   }
 });
 
 const examplesReady = readResponse("./examples.json").then((examples) => {
   const menu = byId("examples");
-  function select(key) {
+  function selectFromHash() {
+    if (submitButton.disabled) {
+      deferredSelection = selectFromHash;
+      return;
+    }
+    const fragment = location.hash.slice(1);
+    const key = Object.hasOwn(papers, fragment) ? fragment : "stat6";
     const report = examples[key];
-    const fields = byId("review-form").elements;
+    const fields = reviewForm.elements;
     fields.compound.value = report.request.compounds[0];
     fields.second.value = report.request.compounds[1] || "";
     fields.protein.value = report.request.protein;
@@ -243,12 +260,12 @@ const examplesReady = readResponse("./examples.json").then((examples) => {
     button.value = key;
     button.addEventListener("click", () => {
       history.replaceState(null, "", "#" + key);
-      select(key);
+      selectFromHash();
     });
     menu.append(button);
   }
-  const key = location.hash.slice(1);
-  select(Object.hasOwn(papers, key) ? key : "stat6");
+  selectFromHash();
+  window.addEventListener("hashchange", selectFromHash);
   menu.hidden = false;
 }).catch((error) => {
   byId("mode").textContent = "Example unavailable";
