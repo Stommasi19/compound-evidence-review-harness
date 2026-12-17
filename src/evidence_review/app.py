@@ -8,6 +8,7 @@ from pathlib import Path
 from queue import Queue
 import sqlite3
 from threading import Thread
+from urllib.request import parse_http_list
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -43,13 +44,34 @@ def status(request: Request):
     return {"live": state.drafter is not None, "dataset": state.repository.name}
 
 
+def prefers_stream(accept: str) -> bool:
+    """Require an explicit NDJSON opt-in with at least the quality of JSON."""
+    qualities = {}
+    for item in parse_http_list(accept.lower()):
+        media_type, *params = item.split(";")
+        quality = 1.0
+        for param in params:
+            name, _, value = param.partition("=")
+            if name.strip() == "q":
+                try:
+                    quality = float(value)
+                except ValueError:
+                    quality = 0.0
+                break
+        qualities[media_type.strip()] = quality if 0 <= quality <= 1 else 0.0
+
+    stream = qualities.get("application/x-ndjson", 0)
+    document = qualities.get("application/json", qualities.get("application/*", qualities.get("*/*", 0)))
+    return stream > 0 and stream >= document
+
+
 @app.post("/api/reviews")
 def live_review(body: ReviewInput, request: Request):
     state = request.app.state
     if not state.drafter:
         raise HTTPException(status_code=503, detail="Configure a local or approved drafting endpoint first.")
 
-    if "application/x-ndjson" in request.headers.get("accept", ""):
+    if prefers_stream(",".join(request.headers.getlist("accept"))):
         return StreamingResponse(review_events(body, state), media_type="application/x-ndjson")
     return save_review(body, state)
 
