@@ -28,7 +28,23 @@ Ask for evidence on Afatinib and ERK. Then call `verify_claim` with the exact pr
 
 ## Configure live mode
 
-Set `REVIEW_MODEL` to enable submissions. Set `REVIEW_BASE_URL` to an OpenAI-compatible API base including its version path, and `OPENAI_API_KEY` if that endpoint requires it. Set `TYPESAFE_API_KEY` for the Jev verifier and optionally `JEV_MODEL` to pin its model. Claims never receive a live supported verdict from an unavailable verifier. Each completed live web review records its searches, sources, proposed claims, and verdicts in a local SQLite ledger at `.review/ledger.sqlite3`. Set `REVIEW_LEDGER` to use a different local path.
+Set `REVIEW_MODEL` to enable submissions. Set `REVIEW_BASE_URL` to an OpenAI-compatible API base including its version path, and set `REVIEW_API_KEY` if it requires a key. The default OpenAI endpoint also accepts `OPENAI_API_KEY`. The Anthropic compatibility endpoint accepts `ANTHROPIC_API_KEY`.
+
+Jev is optional. With `TYPESAFE_API_KEY` configured, it verifies first; `JEV_MODEL` can pin its model. Without Jev, or when Jev cannot return a usable verdict, verification reuses the configured model endpoint. Set `REVIEW_VERIFIER_MODEL` to choose a cheaper model on that endpoint; it defaults to `REVIEW_MODEL`. A valid unsupported or insufficient Jev verdict is final. If neither verifier can return a verdict, the claim remains unavailable.
+
+For example, with a Claude API key in the server environment:
+
+```sh
+export REVIEW_BASE_URL=https://api.anthropic.com/v1
+export REVIEW_MODEL=claude-sonnet-4-6
+export REVIEW_VERIFIER_MODEL=claude-haiku-4-5
+```
+
+The MCP client can search and retrieve evidence with its own agent model. For `verify_claim`, configure either Jev or a verification model in the server environment; the MCP connection does not supply the agent's API credentials. Set only `REVIEW_VERIFIER_MODEL` if this MCP server needs a verifier but won't run web drafts.
+
+Each completed live web review records its searches, sources, proposed claims, and verdicts in `.review/ledger.sqlite3`. The ledger names the verifier used and records a fallback when one occurred. Set `REVIEW_LEDGER` to use a different local path.
+
+GitHub Pages can serve the saved static example. Host the FastAPI service separately for live requests, and put any hosted Jev or provider key in that service's environment. Give reviewers the demo URL or the MCP setup instructions.
 
 Set `EVIDENCE_FILE` to load a CSV with the same columns as the [example](src/evidence_review/data/decryptm.csv). A private evidence export uses the local store. To allow an external provider to receive custom dataset records, the operator must explicitly set `EVIDENCE_ALLOW_REMOTE=1`. The server sends the records needed to evaluate each claim.
 

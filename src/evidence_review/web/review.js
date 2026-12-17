@@ -36,7 +36,8 @@ function render(report) {
       entry.append(element("p", publishable ? "Supported in cited context" : "Held · " + verdict.status,
         publishable ? "supported" : "status"));
       entry.append(element("p", claim.statement));
-      entry.append(element("p", verdict.reason + " · " + verdict.verifier, "context"));
+      const verifier = verdict.fallback_from ? verdict.verifier + " (fallback from " + verdict.fallback_from + ")" : verdict.verifier;
+      entry.append(element("p", verdict.reason + " · " + verifier, "context"));
       card.append(entry);
     }
     card.append(element("h3", "Retrieved assay records"));
