@@ -46,6 +46,7 @@ class Verdict(BaseModel):
     reason: str
     verifier: str
     probability: float | None = None
+    fallback_from: str | None = None
 
     @property
     def publishable(self) -> bool:
