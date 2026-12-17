@@ -26,6 +26,32 @@ function observation(record) {
   return entry;
 }
 
+// These summaries apply only to the fixed public examples. Live runs show their own verdicts.
+const papers = {
+  stat6: {
+    label: "Ptarmigan-1 · STAT6",
+    answer: "No. The crystal structure shows AK-1690 bound to STAT6. Ptarmigan-1 predicts that the top-ranked patent compounds bind in the SH2 domain. The study reports no crystal structure for that series.",
+    citations: ["ptarmigan-pfizer-sh2", "pdb-9big"],
+  },
+  menin: {
+    label: "Regulome · Menin",
+    answer: "No. With both compounds, Menin decreased on chromatin and increased in the nucleoplasm. That pattern supports redistribution. The two measurements alone cannot establish degradation.",
+    citations: ["regulome-m1121-nucleoplasm"],
+  },
+  erk: {
+    label: "decryptM · ERK",
+    answer: "Neither compound showed a detectable ERK interaction in this Kinobeads comparison. The cellular phosphorylation results alone cannot establish direct binding.",
+    citations: ["decryptm-afatinib-erk-binding"],
+  },
+};
+
+function toggleSteps(open) {
+  byId("steps").hidden = !open;
+  byId("toggle-steps").setAttribute("aria-expanded", String(open));
+  byId("next-step").hidden = !open || replayPosition >= savedSteps.length;
+}
+
+byId("toggle-steps").addEventListener("click", () => toggleSteps(byId("steps").hidden));
 let savedSteps = [];
 let replayPosition = 0;
 
@@ -43,14 +69,16 @@ function showSteps(report) {
   savedSteps = report.steps || [];
   byId("steps").replaceChildren();
   byId("replay").hidden = !savedSteps.length;
-  byId("next-step").hidden = true;
+  replayPosition = savedSteps.length;
+  byId("toggle-steps").textContent = "Review process · " + savedSteps.length + " steps";
+  toggleSteps(false);
   savedSteps.forEach((step, index) => appendStep(step, index === 0));
 }
 
 byId("replay").addEventListener("click", () => {
   byId("steps").replaceChildren();
   replayPosition = 0;
-  byId("next-step").hidden = false;
+  toggleSteps(true);
   byId("next-step").click();
   byId("next-step").focus();
 });
@@ -64,14 +92,20 @@ byId("next-step").addEventListener("click", () => {
   }
 });
 
-function render(report) {
+function render(report, paper) {
   byId("mode").textContent = report.mode;
-  byId("title").textContent = report.request.compounds.join(" / ");
-  byId("question").textContent = report.request.question;
+  byId("title").textContent = report.request.question;
   byId("dataset").textContent = report.dataset + " · Dataset " + report.revision;
   const comparison = byId("comparison");
   comparison.replaceChildren();
   const sources = new Map(report.evidence.map((record) => [record.evidence_id, record]));
+  const answer = byId("answer");
+  answer.replaceChildren();
+  answer.hidden = !paper;
+  if (paper) {
+    answer.append(element("p", paper.answer));
+    for (const id of paper.citations) answer.append(sourceLink(sources.get(id)));
+  }
   for (const compound of report.request.compounds) {
     const card = element("article", "", "card");
     card.append(element("h2", compound));
@@ -95,7 +129,7 @@ function render(report) {
       }
       card.append(entry);
     }
-    card.append(element("h3", "Retrieved assay records"));
+    card.append(element("h3", "Retrieved evidence"));
     const records = report.evidence.filter((record) => belongsToCompound(record.compound));
     for (const record of records) card.append(observation(record));
     comparison.append(card);
@@ -156,20 +190,29 @@ byId("review-form").addEventListener("submit", async (event) => {
   const fields = new FormData(event.currentTarget);
   const button = event.currentTarget.querySelector("button");
   button.disabled = true;
+  for (const option of byId("examples").children) {
+    option.disabled = true;
+    option.removeAttribute("aria-pressed");
+  }
+  byId("answer").hidden = true;
+  savedSteps = [];
+  toggleSteps(true);
+  byId("toggle-steps").textContent = "Review process";
   byId("steps").replaceChildren();
   byId("comparison").replaceChildren();
   byId("gaps").hidden = true;
   byId("replay").hidden = true;
   byId("next-step").hidden = true;
   byId("mode").textContent = "Live review";
-  byId("title").textContent = "Review in progress";
-  byId("question").textContent = fields.get("question");
+  byId("title").textContent = fields.get("question");
   byId("dataset").textContent = "";
   byId("message").textContent = "Running review…";
   try {
     const compounds = [fields.get("compound"), fields.get("second")].map((value) => value.trim()).filter(Boolean);
     const report = await streamReview({compounds, protein: fields.get("protein"), question: fields.get("question")});
     savedSteps = report.steps;
+    replayPosition = savedSteps.length;
+    byId("toggle-steps").textContent = "Review process · " + savedSteps.length + " steps";
     byId("replay").hidden = !savedSteps.length;
     render(report);
     byId("message").textContent = "Review complete.";
@@ -177,16 +220,40 @@ byId("review-form").addEventListener("submit", async (event) => {
     byId("message").textContent = error.message;
   } finally {
     button.disabled = false;
+    for (const option of byId("examples").children) option.disabled = false;
   }
 });
 
-readResponse("./demo.json").catch(() => readResponse("./api/demo")).then((report) => {
-  render(report);
-  showSteps(report);
+const examplesReady = readResponse("./examples.json").then((examples) => {
+  const menu = byId("examples");
+  function select(key) {
+    const report = examples[key];
+    const fields = byId("review-form").elements;
+    fields.compound.value = report.request.compounds[0];
+    fields.second.value = report.request.compounds[1] || "";
+    fields.protein.value = report.request.protein;
+    fields.question.value = report.request.question;
+    for (const option of menu.children) option.setAttribute("aria-pressed", String(option.value === key));
+    byId("message").textContent = "";
+    render(report, papers[key]);
+    showSteps(report);
+  }
+  for (const [key, paper] of Object.entries(papers)) {
+    const button = element("button", paper.label);
+    button.value = key;
+    button.addEventListener("click", () => {
+      history.replaceState(null, "", "#" + key);
+      select(key);
+    });
+    menu.append(button);
+  }
+  const key = location.hash.slice(1);
+  select(Object.hasOwn(papers, key) ? key : "stat6");
+  menu.hidden = false;
 }).catch((error) => {
   byId("mode").textContent = "Example unavailable";
   byId("message").textContent = error.message;
 });
-readResponse("./api/status").then(({live}) => {
+examplesReady.then(() => readResponse("./api/status")).then(({live}) => {
   byId("live-controls").hidden = !live;
 }).catch(() => {});
