@@ -4,9 +4,16 @@
 body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 "DM Sans", system-ui, sans-serif; }
 .shell { width: min(1080px, calc(100% - 48px)); margin-inline: auto; }
 .top { border-bottom: 1px solid var(--line); padding-block: 16px; font-size: .9rem; font-weight: 700; }
-.intro { padding-top: clamp(38px, 8vw, 86px); padding-bottom: 14px; }
+#examples:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 22px; }
+#examples button { background: transparent; color: var(--green); font-size: .9rem; }
+#examples button[aria-pressed=true] { background: var(--green); color: white; border-color: var(--green); }
+#examples button:not(:disabled):hover, .trace button:hover { border-color: var(--green); }
+.intro { padding: 30px 0 8px; }
+#answer { max-width: 80ch; font-size: 1.1rem; margin-bottom: 12px; }
+#answer a { display: inline-block; margin: 0 18px 5px 0; font-size: .9rem; }
+#dataset { font-size: .8rem; }
 .eyebrow { color: var(--green); font-size: .77rem; text-transform: uppercase; letter-spacing: .12em; font-weight: 700; }
-h1 { font: 400 clamp(3rem, 8vw, 6rem)/.98 "Instrument Serif", Georgia, serif; margin: 16px 0 20px; }
+h1 { font: 400 clamp(2.35rem, 5vw, 3.65rem)/1.04 "Instrument Serif", Georgia, serif; margin: 14px 0 20px; text-wrap: balance; overflow-wrap: anywhere; }
 h2 { font: 400 2.2rem/1 "Instrument Serif", Georgia, serif; margin: 0 0 20px; }
 h3 { font-size: .77rem; letter-spacing: .08em; text-transform: uppercase; margin: 24px 0 9px; }
 p { margin: 0 0 10px; }
@@ -27,10 +34,14 @@ input, button { font: inherit; padding: 9px 12px; border: 1px solid var(--line);
 button { color: white; background: var(--green); cursor: pointer; }
 button:disabled { opacity: .65; cursor: progress; }
 :focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
-.trace { margin: 5px 0 34px; border-block: 1px solid var(--line); padding: 22px 0; }
+.trace { margin: 5px 0 34px; border-block: 1px solid var(--line); padding: 14px 0; }
 .trace-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .trace-heading h2 { margin: 0; }
 .trace button { background: transparent; color: var(--green); }
+#toggle-steps { border: 0; font: 600 1rem/1.4 "DM Sans", system-ui, sans-serif; padding-left: 0; text-align: left; }
+#toggle-steps::before { content: "▸ "; }
+#toggle-steps[aria-expanded=true]::before { content: "▾ "; }
+#replay { flex-shrink: 0; }
 .steps { margin: 14px 0 12px; padding-left: 28px; }
 .steps li { color: var(--green); margin-bottom: 4px; }
 .steps details { color: var(--ink); margin: 0; border: 0; border-bottom: 1px solid var(--line); padding: 9px 4px; }

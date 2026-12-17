@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from .audit import AuditStore
 from .config import PACKAGE, configured_drafter, configured_repository, configured_verifier
 from .contracts import ReviewInput
-from .demo import demo_report
+from .demo import demo_report, saved_examples
 from .review import DraftError, ReviewStep, review
 
 
@@ -36,6 +36,12 @@ app = FastAPI(title="Compound Evidence Review", lifespan=lifespan)
 @app.get("/api/demo")
 def saved_example():
     return demo_report()
+
+
+@app.get("/examples.json", include_in_schema=False)
+@app.get("/api/examples")
+def examples():
+    return saved_examples()
 
 
 @app.get("/api/status")

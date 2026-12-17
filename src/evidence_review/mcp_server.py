@@ -16,7 +16,7 @@ def create_server() -> FastMCP:
 
     @server.tool(structured_output=True)
     def search_evidence(compound: str, protein: str) -> dict[str, Any]:
-        """Find assay observations for a compound and protein in the configured dataset."""
+        """Find observations and predictions for a compound and protein in the configured dataset."""
         ledger = Ledger(repository, ReviewInput(compounds=[compound], protein=protein, question="Find evidence."))
         return {"dataset": repository.name, "revision": repository.revision, **ledger.search(compound, protein)}
 
@@ -30,7 +30,10 @@ def create_server() -> FastMCP:
     def verify_claim(
         compound: str, protein: str, statement: str, claim_kind: str, evidence_ids: list[str],
     ) -> dict[str, Any]:
-        """Verify an exact claim against the recorded assays. Kinds: direct_binding, cellular_response, reported_assay_observation."""
+        """Verify an exact claim against retrieved evidence.
+
+        Kinds: direct_binding, cellular_response, reported_assay_observation, reported_prediction.
+        """
         claim = Claim(
             kind=claim_kind, compound=compound, protein=protein, statement=statement, evidence_ids=evidence_ids
         )

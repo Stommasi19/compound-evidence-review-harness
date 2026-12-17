@@ -9,7 +9,7 @@ from evidence_review.repository import Evidence, SqliteRepository
 
 
 def public_repository():
-    path = Path(__file__).parents[1] / "src/evidence_review/data/decryptm.csv"
+    path = Path(__file__).parents[1] / "src/evidence_review/data/public.csv"
     return SqliteRepository.from_csv(path, "Public example")
 
 

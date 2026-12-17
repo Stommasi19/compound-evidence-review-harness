@@ -10,29 +10,30 @@
 <body>
   <header class="top"><div class="shell">Compound Evidence Review</div></header>
   <main class="shell">
+    <nav id="examples" aria-label="Paper examples" hidden></nav>
     <header class="intro">
       <p id="mode" class="eyebrow">Loading review</p>
       <h1 id="title">Compound evidence</h1>
-      <p id="question"></p>
+      <div id="answer" hidden></div>
       <p id="dataset" class="quiet"></p>
     </header>
     <p id="message" role="status"></p>
-    <details id="live-controls" open hidden>
+    <details id="live-controls" hidden>
       <summary>Run a review with the configured model</summary>
       <form id="review-form">
-        <label>Compound <input name="compound" value="Afatinib" required maxlength="100"></label>
-        <label>Second compound <input name="second" value="Dasatinib" maxlength="100"></label>
-        <label>Protein or group <input name="protein" value="ERK" required maxlength="100"></label>
-        <label class="wide">Question <input name="question" value="Do the assays support direct ERK binding?" required maxlength="500"></label>
+        <label>Compound <input name="compound" required maxlength="100"></label>
+        <label>Second compound <input name="second" maxlength="100"></label>
+        <label>Protein or group <input name="protein" required maxlength="100"></label>
+        <label class="wide">Question <input name="question" required maxlength="500"></label>
         <button type="submit">Run review</button>
       </form>
     </details>
     <section class="trace" aria-labelledby="trace-title">
       <div class="trace-heading">
-        <h2 id="trace-title">Review process</h2>
+        <h2 id="trace-title"><button type="button" id="toggle-steps" aria-controls="steps" aria-expanded="false">Review process</button></h2>
         <button id="replay" type="button" hidden>Replay steps</button>
       </div>
-      <ol id="steps" class="steps"></ol>
+      <ol id="steps" class="steps" hidden></ol>
       <button id="next-step" type="button" hidden>Next step</button>
     </section>
     <section id="comparison" class="comparison" aria-label="Compound comparison"></section>

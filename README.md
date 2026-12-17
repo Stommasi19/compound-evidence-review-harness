@@ -1,6 +1,14 @@
 # Compound Evidence Review
 
-Compare the assay evidence behind two compound claims. The app groups observations by compound, links each one to its source, and displays which proposed claims cleared the evidence gate. The review trace shows the question, actual evidence lookups and returned records, proposed claims with citations, and verification outcomes. The public example is curated from [decryptM Figure 1G](https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1). Use **Replay steps** to walk through the saved, scripted example. Live mode streams the same observable events while a configured model runs.
+Review a compound claim against the observations an agent retrieved, including evidence it left out of its proposed answer. The demo opens with a short answer and figure links. **Replay steps** shows the searches, records, proposed claims and verification decisions.
+
+## Questions from the papers
+
+- **Ptarmigan-1 · STAT6** (`#stat6`, default). Does the AK-1690 crystal structure confirm where the Pfizer patent compounds bind STAT6? Compare [Figure 6](https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6) and [Supplementary Figure 6C](https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F12) with [PDB 9BIG](https://www.rcsb.org/structure/9BIG). The structure is specific to AK-1690. The preprint reports a predicted site for the patent series. The label `Pfizer patent series` groups the authors’ benchmark compounds, with the mean localization profile limited to the top ten.
+- **Regulome · Menin** (`#menin`). Does losing Menin from chromatin establish degradation? [Figure 5A](https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5) of the regulome preprint shows a corresponding rise in nucleoplasmic Menin for both M-1121 and VTP50469. Open a held verification step to see the fraction omitted from the claim.
+- **decryptM · ERK** (`#erk`). Does a cellular response establish direct binding? [Figure 1G](https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1) separates cellular phosphoproteomics from the Kinobeads assay.
+
+These independent examples use manually curated public findings. The saved summaries, drafts and verifier responses are scripted. Searches, citation checks and the requirement for binding evidence run through the same ledger as live reviews. No Talus systems or private data are accessed. Select a paper to fill the live form when a model is configured. Only **Run review** submits the question to that model, using the configured dataset.
 
 ## Run locally
 
@@ -24,7 +32,7 @@ codex mcp add compound-evidence -- "$PWD/.venv/bin/evidence-mcp"
 claude mcp add --transport stdio compound-evidence -- "$PWD/.venv/bin/evidence-mcp"
 ```
 
-Ask for evidence on Afatinib and ERK. Then call `verify_claim` with the exact proposed statement, type, and source IDs. A client receives the verdict and decides how to use it. The web review itself only marks a conclusion supported if it cleared the gate.
+Try asking the agent to compare `AK-1690` and `Pfizer patent series` for `STAT6` using `search_evidence`. Ask it to retrieve the sources with `get_source`, separate predictions from structural findings and call `verify_claim` with the exact proposed statement, type, and source IDs. Use `reported_prediction` for a model prediction and `direct_binding` for a binding claim. A client receives the verdict and decides how to use it. The web review itself only marks a conclusion supported if it cleared the gate.
 
 ## Configure live mode
 
@@ -46,7 +54,7 @@ Each completed live web review records its searches, sources, proposed claims, a
 
 GitHub Pages can serve the saved static example. Host the FastAPI service separately for live requests, and put any hosted Jev or provider key in that service's environment. Give reviewers the demo URL or the MCP setup instructions.
 
-Set `EVIDENCE_FILE` to load a CSV with the same columns as the [example](src/evidence_review/data/decryptm.csv). A private evidence export uses the local store. To allow an external provider to receive custom dataset records, the operator must explicitly set `EVIDENCE_ALLOW_REMOTE=1`. The server sends the records needed to evaluate each claim.
+Set `EVIDENCE_FILE` to load a CSV with the same columns as the [example](src/evidence_review/data/public.csv). A private evidence export uses the local store. To allow an external provider to receive custom dataset records, the operator must explicitly set `EVIDENCE_ALLOW_REMOTE=1`. The server sends the records needed to evaluate each claim.
 
 ## Import a DIA-NN protein-group matrix
 
