@@ -1,14 +1,32 @@
 # Compound Evidence Review
 
-A Python harness and MCP server for checking compound claims against cited evidence. The harness looks up each compound independently, checks the draft’s citations and passes the verifier any relevant observations the draft left out.
+**Does Dasatinib bind ERK?** A Codex agent searched two targets, opened three source records and submitted four claims for review. The verifier withheld direct ERK binding and supported a narrower statement. The Kinobeads assay detected no interaction under the tested conditions.
 
-**Can a crystal structure for one compound confirm the binding site of another?** In this local run, the ledger holds back a direct-binding claim about a patent series. The cited screen predicts a site, and the crystal structure belongs to a different compound.
+![Terminal replay from the question through nine MCP calls and the final answer](docs/codex-review.gif)
 
-![Local STAT6 review showing the question, evidence lookups, sources, proposed claims and the ledger withholding a binding claim](docs/stat6-review.gif)
+[Inspect the nine calls](src/evidence_review/web/codex-dasatinib.json) · [Compare the STAT6 run](src/evidence_review/web/codex-stat6.json) · [Read the evidence](src/evidence_review/data/public.csv)
 
-[Open the GIF](docs/stat6-review.gif) · [Read the cited records](src/evidence_review/data/public.csv) · [Run the MCP check](examples/verify_stat6.py)
+The GIF replays terminal output from a real Codex CLI run with adjusted timing and highlighting. Both transcripts include the question, agent and verifier instructions, MCP arguments, structured results and final answer. They omit unrelated CLI events and login details.
 
-The 41-second recording shows all 17 steps of a saved review. The draft and model verdicts are scripted. The SQLite queries, citation checks and final decision to withhold the claim run locally without credentials.
+## Try a different question
+
+After [local setup](#run-locally), run this in a second terminal with the virtual environment activated and Codex signed in through ChatGPT. Tested with Codex CLI 0.178.0.
+
+```sh
+python examples/capture_codex.py --output .review/my-run.json
+```
+
+Try asking “Does the decrease in chromatin-associated Menin after M-1121 treatment establish whole-cell loss?” Choose a new filename for each run. In the web app select **Replay Codex runs → Open local transcript** and pick the JSON. Your browser reads it locally. You can also replay the two included sessions without a login.
+
+[The recorder](examples/capture_codex.py) gives a fresh, read-only Codex session access to three MCP tools for the bundled public data. Codex chooses the searches, citations and claims. The ledger checks the compound, target and evidence type. For claims that pass those rules, a separate Codex session receives the claim, citations and matching observations, including any omitted by the agent. It returns a verdict and reason. If that session fails, the verdict is unavailable.
+
+This uses your Codex allowance for the agent and each model check. The question and retrieved public evidence go to Codex. Keep private data out of the prompt. The recorder ignores custom datasets and provider settings, uses no API key and leaves your global MCP configuration unchanged.
+
+The two sessions share a model provider and can make the same mistake. The instructions include evidence rules. A supported verdict applies to a specific statement in context. The final summary is written by the agent. New runs may differ.
+
+## Scripted walkthrough
+
+The [17-step STAT6 walkthrough](docs/stat6-review.gif) shows the same evidence checks with a fixed draft and scripted model verdicts. The SQLite lookups and ledger rules run locally. [Reproduce the binding decision over MCP](examples/verify_stat6.py) without a model.
 
 ## Questions from the papers
 
