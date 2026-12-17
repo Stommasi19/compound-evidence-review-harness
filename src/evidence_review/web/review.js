@@ -9,9 +9,15 @@ const element = (tag, text, className) => {
 };
 
 function sourceLink(record) {
+  let url;
+  try {
+    url = new URL(record.source_url);
+  } catch {
+    return element("span", record.source_locator);
+  }
+  if (!["http:", "https:"].includes(url.protocol)) return element("span", record.source_locator);
   const link = element("a", record.source_locator);
-  const url = new URL(record.source_url);
-  if (["http:", "https:"].includes(url.protocol)) link.href = url.href;
+  link.href = url.href;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
   return link;
@@ -174,19 +180,20 @@ byId("review-form").addEventListener("submit", async (event) => {
     render(report);
     byId("message").textContent = "Review complete.";
   } catch (error) {
+    byId("title").textContent = "Review failed";
     byId("message").textContent = error.message;
   } finally {
     button.disabled = false;
   }
 });
 
-readResponse("./demo.json").catch(() => readResponse("./api/demo")).then((report) => {
+const examplesReady = readResponse("./demo.json").catch(() => readResponse("./api/demo")).then((report) => {
   render(report);
   showSteps(report);
 }).catch((error) => {
   byId("mode").textContent = "Example unavailable";
   byId("message").textContent = error.message;
 });
-readResponse("./api/status").then(({live}) => {
+examplesReady.then(() => readResponse("./api/status")).then(({live}) => {
   byId("live-controls").hidden = !live;
 }).catch(() => {});
