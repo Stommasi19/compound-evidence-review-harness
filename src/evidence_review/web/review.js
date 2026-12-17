@@ -17,6 +17,53 @@ function sourceLink(record) {
   return link;
 }
 
+function observation(record) {
+  const entry = element("article", "", "entry");
+  entry.append(element("p", record.assay_type.replaceAll("_", " "), "assay"));
+  entry.append(element("p", record.observation));
+  entry.append(element("p", record.assay_context, "context"));
+  entry.append(sourceLink(record));
+  return entry;
+}
+
+let savedSteps = [];
+let replayPosition = 0;
+
+function appendStep(step, open = false) {
+  const row = element("li");
+  const details = element("details");
+  details.open = open;
+  details.append(element("summary", step.title), element("p", step.detail, "context"));
+  for (const record of step.evidence) details.append(observation(record));
+  row.append(details);
+  byId("steps").append(row);
+}
+
+function showSteps(report) {
+  savedSteps = report.steps || [];
+  byId("steps").replaceChildren();
+  byId("replay").hidden = !savedSteps.length;
+  byId("next-step").hidden = true;
+  savedSteps.forEach((step, index) => appendStep(step, index === 0));
+}
+
+byId("replay").addEventListener("click", () => {
+  byId("steps").replaceChildren();
+  replayPosition = 0;
+  byId("next-step").hidden = false;
+  byId("next-step").click();
+  byId("next-step").focus();
+});
+
+byId("next-step").addEventListener("click", () => {
+  appendStep(savedSteps[replayPosition], true);
+  replayPosition += 1;
+  if (replayPosition === savedSteps.length) {
+    byId("next-step").hidden = true;
+    byId("replay").focus();
+  }
+});
+
 function render(report) {
   byId("mode").textContent = report.mode;
   byId("title").textContent = report.request.compounds.join(" / ");
@@ -24,6 +71,7 @@ function render(report) {
   byId("dataset").textContent = report.dataset + " · Dataset " + report.revision;
   const comparison = byId("comparison");
   comparison.replaceChildren();
+  const sources = new Map(report.evidence.map((record) => [record.evidence_id, record]));
   for (const compound of report.request.compounds) {
     const card = element("article", "", "card");
     card.append(element("h2", compound));
@@ -38,17 +86,18 @@ function render(report) {
       entry.append(element("p", claim.statement));
       const verifier = verdict.fallback_from ? verdict.verifier + " (fallback from " + verdict.fallback_from + ")" : verdict.verifier;
       entry.append(element("p", verdict.reason + " · " + verifier, "context"));
+      for (const id of new Set(claim.evidence_ids)) {
+        if (sources.has(id)) {
+          const reference = element("p", "", "context");
+          reference.append(sourceLink(sources.get(id)));
+          entry.append(reference);
+        }
+      }
       card.append(entry);
     }
     card.append(element("h3", "Retrieved assay records"));
     const records = report.evidence.filter((record) => belongsToCompound(record.compound));
-    for (const record of records) {
-      const entry = element("div", "", "entry");
-      entry.append(element("p", record.observation));
-      entry.append(element("p", record.assay_context, "context"));
-      entry.append(sourceLink(record));
-      card.append(entry);
-    }
+    for (const record of records) card.append(observation(record));
     comparison.append(card);
   }
   const gaps = byId("gaps");
@@ -65,18 +114,64 @@ async function readResponse(url, options) {
   return response.json();
 }
 
+async function streamReview(body) {
+  const response = await fetch("./api/reviews", {
+    method: "POST",
+    headers: {"Content-Type": "application/json", Accept: "application/x-ndjson"},
+    body: JSON.stringify(body)
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(typeof error.detail === "string" ? error.detail : "Review request failed.");
+  }
+  if (!response.body) throw new Error("Review stream is unavailable.");
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  let report;
+  const onEvent = (line) => {
+    if (!line.trim()) return;
+    const event = JSON.parse(line);
+    if (event.type === "step") appendStep(event.step, false);
+    if (event.type === "error") throw new Error(event.message);
+    if (event.type === "report") report = event.report;
+  };
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      const lines = (buffer + chunk.value).split("\n");
+      buffer = lines.pop();
+      for (const line of lines) onEvent(line);
+    }
+    onEvent(buffer);
+    if (!report) throw new Error("The review stopped before a report was ready.");
+    return report;
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
 byId("review-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const fields = new FormData(event.currentTarget);
   const button = event.currentTarget.querySelector("button");
   button.disabled = true;
+  byId("steps").replaceChildren();
+  byId("comparison").replaceChildren();
+  byId("gaps").hidden = true;
+  byId("replay").hidden = true;
+  byId("next-step").hidden = true;
+  byId("mode").textContent = "Live review";
+  byId("title").textContent = "Review in progress";
+  byId("question").textContent = fields.get("question");
+  byId("dataset").textContent = "";
   byId("message").textContent = "Running review…";
   try {
     const compounds = [fields.get("compound"), fields.get("second")].map((value) => value.trim()).filter(Boolean);
-    render(await readResponse("./api/reviews", {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({compounds, protein: fields.get("protein"), question: fields.get("question")})
-    }));
+    const report = await streamReview({compounds, protein: fields.get("protein"), question: fields.get("question")});
+    savedSteps = report.steps;
+    byId("replay").hidden = !savedSteps.length;
+    render(report);
     byId("message").textContent = "Review complete.";
   } catch (error) {
     byId("message").textContent = error.message;
@@ -85,7 +180,10 @@ byId("review-form").addEventListener("submit", async (event) => {
   }
 });
 
-readResponse("./demo.json").catch(() => readResponse("./api/demo")).then(render).catch((error) => {
+readResponse("./demo.json").catch(() => readResponse("./api/demo")).then((report) => {
+  render(report);
+  showSteps(report);
+}).catch((error) => {
   byId("mode").textContent = "Example unavailable";
   byId("message").textContent = error.message;
 });

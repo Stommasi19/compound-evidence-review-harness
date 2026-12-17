@@ -17,7 +17,7 @@
       <p id="dataset" class="quiet"></p>
     </header>
     <p id="message" role="status"></p>
-    <details id="live-controls" hidden>
+    <details id="live-controls" open hidden>
       <summary>Run a review with the configured model</summary>
       <form id="review-form">
         <label>Compound <input name="compound" value="Afatinib" required maxlength="100"></label>
@@ -27,6 +27,14 @@
         <button type="submit">Run review</button>
       </form>
     </details>
+    <section class="trace" aria-labelledby="trace-title">
+      <div class="trace-heading">
+        <h2 id="trace-title">Review process</h2>
+        <button id="replay" type="button" hidden>Replay steps</button>
+      </div>
+      <ol id="steps" class="steps"></ol>
+      <button id="next-step" type="button" hidden>Next step</button>
+    </section>
     <section id="comparison" class="comparison" aria-label="Compound comparison"></section>
     <section id="gaps" class="gaps" hidden aria-label="Evidence gaps"></section>
   </main>
