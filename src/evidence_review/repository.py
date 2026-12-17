@@ -5,6 +5,7 @@ import hashlib
 import io
 import sqlite3
 from pathlib import Path
+from threading import Lock
 from typing import Protocol
 from urllib.parse import urlsplit
 
@@ -66,6 +67,7 @@ class SqliteRepository:
     def __init__(self, records: list[Evidence], name: str, revision: str):
         self.name = name
         self.revision = revision
+        self._lock = Lock()
         self._db = sqlite3.connect(":memory:", check_same_thread=False)
         self._db.executescript("""
             CREATE TABLE evidence (id TEXT PRIMARY KEY, record TEXT NOT NULL);
@@ -111,13 +113,15 @@ class SqliteRepository:
         return cls(list(records.values()), name, hashlib.sha256(content).hexdigest()[:16])
 
     def search(self, compound: str, protein: str) -> list[Evidence]:
-        rows = self._db.execute(
-            """SELECT evidence.record FROM labels JOIN evidence USING (id)
-               WHERE compound = ? AND protein = ? ORDER BY id""",
-            (compound.strip().casefold(), protein.strip().casefold()),
-        ).fetchall()
+        with self._lock:
+            rows = self._db.execute(
+                """SELECT evidence.record FROM labels JOIN evidence USING (id)
+                   WHERE compound = ? AND protein = ? ORDER BY id""",
+                (compound.strip().casefold(), protein.strip().casefold()),
+            ).fetchall()
         return [Evidence.model_validate_json(row[0]) for row in rows]
 
     def get(self, evidence_id: str) -> Evidence | None:
-        row = self._db.execute("SELECT record FROM evidence WHERE id = ?", (evidence_id,)).fetchone()
+        with self._lock:
+            row = self._db.execute("SELECT record FROM evidence WHERE id = ?", (evidence_id,)).fetchone()
         return Evidence.model_validate_json(row[0]) if row else None
