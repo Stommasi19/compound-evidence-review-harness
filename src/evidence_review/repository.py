@@ -1,0 +1,123 @@
+"""Local evidence import and the lookup contract shared by all entry points."""
+
+import csv
+import hashlib
+import io
+import sqlite3
+from pathlib import Path
+from typing import Protocol
+from urllib.parse import urlsplit
+
+from pydantic import BaseModel, ConfigDict, field_validator
+
+
+class Evidence(BaseModel):
+    model_config = ConfigDict(frozen=True, str_strip_whitespace=True, extra="forbid")
+
+    evidence_id: str
+    compound: str
+    protein: str
+    assay_type: str
+    assay_context: str
+    observation: str
+    source_url: str
+    source_locator: str
+
+    @field_validator("*")
+    @classmethod
+    def required(cls, value: str) -> str:
+        if not value:
+            raise ValueError("Evidence fields cannot be blank.")
+        return value
+
+    @field_validator("source_url")
+    @classmethod
+    def valid_source_url(cls, value: str) -> str:
+        url = urlsplit(value)
+        if url.scheme not in {"http", "https"} or not url.hostname:
+            raise ValueError("Use an HTTP or HTTPS source URL.")
+        return value
+
+
+class EvidenceRepository(Protocol):
+    name: str
+    revision: str
+
+    def search(self, compound: str, protein: str) -> list[Evidence]:
+        """Return contextual records for the compound and target."""
+
+    def get(self, evidence_id: str) -> Evidence | None:
+        """Return the source record identified by the stable ID."""
+
+
+def _labels(value: str) -> set[str]:
+    # Match whole labels and explicit parenthetical aliases. A family match is
+    # never inferred from a member of that family.
+    labels = {value.casefold()}
+    head, separator, aliases = value.partition(" (")
+    if separator and aliases.endswith(")"):
+        labels.update({head.casefold(), aliases[:-1].casefold()})
+    return labels
+
+
+class SqliteRepository:
+    """An isolated, read-only query store for one loaded dataset revision."""
+
+    def __init__(self, records: list[Evidence], name: str, revision: str):
+        self.name = name
+        self.revision = revision
+        self._db = sqlite3.connect(":memory:", check_same_thread=False)
+        self._db.executescript("""
+            CREATE TABLE evidence (id TEXT PRIMARY KEY, record TEXT NOT NULL);
+            CREATE TABLE labels (
+                compound TEXT NOT NULL, protein TEXT NOT NULL, id TEXT NOT NULL,
+                PRIMARY KEY (compound, protein, id)
+            );
+        """)
+        with self._db:
+            self._db.executemany(
+                "INSERT INTO evidence VALUES (?, ?)",
+                [(record.evidence_id, record.model_dump_json()) for record in records],
+            )
+            self._db.executemany(
+                "INSERT INTO labels VALUES (?, ?, ?)",
+                [
+                    (record.compound.casefold(), alias, record.evidence_id)
+                    for record in records for alias in _labels(record.protein)
+                ],
+            )
+        self._db.execute("PRAGMA query_only = ON")
+
+    @classmethod
+    def from_csv(cls, path: Path, name: str) -> "SqliteRepository":
+        content = path.read_bytes()
+        reader = csv.DictReader(io.StringIO(content.decode("utf-8-sig"), newline=""))
+        columns = list(Evidence.model_fields)
+        if reader.fieldnames is None or sorted(reader.fieldnames) != sorted(columns):
+            raise ValueError(f"Expected CSV columns: {', '.join(columns)}.")
+        records: dict[str, Evidence] = {}
+        for line, row in enumerate(reader, start=2):
+            if None in row:
+                raise ValueError(f"Extra CSV field on line {line}.")
+            try:
+                record = Evidence.model_validate(row)
+            except ValueError as exc:
+                raise ValueError(f"Invalid evidence on CSV line {line}: {exc}") from exc
+            if record.evidence_id in records:
+                raise ValueError(f"Duplicate evidence ID on CSV line {line}: {record.evidence_id}.")
+            records[record.evidence_id] = record
+        if not records:
+            raise ValueError("The evidence CSV contains no records.")
+        return cls(list(records.values()), name, hashlib.sha256(content).hexdigest()[:16])
+
+    def search(self, compound: str, protein: str) -> list[Evidence]:
+        rows = self._db.execute(
+            """SELECT evidence.record FROM labels JOIN evidence USING (id)
+               WHERE compound = ? AND protein = ? ORDER BY id""",
+            (compound.strip().casefold(), protein.strip().casefold()),
+        ).fetchall()
+        return [Evidence.model_validate_json(row[0]) for row in rows]
+
+    def get(self, evidence_id: str) -> Evidence | None:
+        row = self._db.execute("SELECT record FROM evidence WHERE id = ?", (evidence_id,)).fetchone()
+        return Evidence.model_validate_json(row[0]) if row else None

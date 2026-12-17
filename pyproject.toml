@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "compound-evidence-review"
+version = "0.1.0"
+description = "Source-backed compound-review demo with an MCP evidence server."
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2.10,<3"]
+
+[tool.setuptools.package-data]
+evidence_review = ["data/*.csv"]
