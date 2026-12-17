@@ -1,0 +1,53 @@
+"""Read-only MCP entry point. The calling agent supplies its own model."""
+
+from typing import Any
+
+from mcp.server.fastmcp import FastMCP
+
+from .config import configured_repository, configured_verifier
+from .contracts import Claim, ReviewInput
+from .review import Ledger, evaluate
+
+
+def create_server() -> FastMCP:
+    repository = configured_repository()
+    verifier = configured_verifier()
+    server = FastMCP("compound-evidence-review")
+
+    @server.tool(structured_output=True)
+    def search_evidence(compound: str, protein: str) -> dict[str, Any]:
+        """Find assay observations for a compound and protein in the configured dataset."""
+        ledger = Ledger(repository, ReviewInput(compounds=[compound], protein=protein, question="Find evidence."))
+        return {"dataset": repository.name, "revision": repository.revision, **ledger.search(compound, protein)}
+
+    @server.tool(structured_output=True)
+    def get_source(evidence_id: str) -> dict[str, Any]:
+        """Retrieve an evidence record, including its assay context and source link."""
+        record = repository.get(evidence_id)
+        return {"record": record.model_dump()} if record else {"error": "Unknown evidence ID."}
+
+    @server.tool(structured_output=True)
+    def verify_claim(
+        compound: str, protein: str, statement: str, claim_kind: str, evidence_ids: list[str],
+    ) -> dict[str, Any]:
+        """Verify an exact claim against the recorded assays. Kinds: direct_binding, cellular_response, reported_assay_observation."""
+        claim = Claim(
+            kind=claim_kind, compound=compound, protein=protein, statement=statement, evidence_ids=evidence_ids
+        )
+        ledger = Ledger(repository, ReviewInput(compounds=[compound], protein=protein, question=statement[:500]))
+        ledger.search(compound, protein)
+        verdict = evaluate(claim, ledger, verifier)
+        return {
+            **verdict.model_dump(), "publishable": verdict.publishable, "revision": repository.revision,
+            "evidence": [row.model_dump() for row in ledger.records.values()],
+        }
+
+    return server
+
+
+def main() -> None:
+    create_server().run(transport="stdio")
+
+
+if __name__ == "__main__":
+    main()
