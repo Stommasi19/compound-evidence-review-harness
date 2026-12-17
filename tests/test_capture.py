@@ -4,7 +4,9 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from evidence_review.config import public_repository
+from evidence_review.config import PACKAGE, public_repository
+from evidence_review.mcp_server import create_server
+from evidence_review.providers import UnavailableVerifier
 from evidence_review.contracts import Claim
 from examples.capture_codex import CodexVerifier, codex_env, collect
 
@@ -56,3 +58,31 @@ class CaptureTests(unittest.TestCase):
             self.assertEqual(verifier.assess(claim, records, records).status, "unavailable")
             run.side_effect = subprocess.TimeoutExpired("codex", 90)
             self.assertEqual(verifier.assess(claim, records, records).status, "unavailable")
+
+
+class RecordedSessions(unittest.IsolatedAsyncioTestCase):
+    async def test_recorded_calls_match_the_public_server_and_ledger(self):
+        server = create_server(repository=public_repository(), verifier=UnavailableVerifier())
+        for key in ("stat6", "dasatinib"):
+            run = json.loads((PACKAGE / "web" / f"codex-{key}.json").read_text())
+            seen = set()
+            verdicts = set()
+            for call in run["calls"]:
+                tool, args, result = call["tool"], call["arguments"], call["result"]
+                _, offline = await server.call_tool(tool, args)
+                if tool == "search_evidence":
+                    seen.update(row["evidence_id"] for row in offline["records"])
+                if tool == "get_source":
+                    self.assertIn(args["evidence_id"], seen)
+                if tool == "verify_claim":
+                    self.assertTrue(set(args["evidence_ids"]) <= seen)
+                    self.assertEqual(result["publishable"], result["status"] == "supported")
+                    verdicts.add(result["status"])
+                    if offline["status"] == "unavailable":
+                        # Recompute the context without pretending to reproduce a model's judgment.
+                        self.assertEqual(result["verifier"], "Codex")
+                        self.assertEqual(result["revision"], offline["revision"])
+                        self.assertEqual(result["evidence"], offline["evidence"])
+                        continue
+                self.assertEqual(result, offline)
+            self.assertTrue({"supported", "withheld"} <= verdicts)
