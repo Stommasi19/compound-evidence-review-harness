@@ -8,6 +8,18 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 
+async def resolve_citations(records: list[dict], call) -> list[str]:
+    evidence_ids = sorted(record["evidence_id"] for record in records)
+    if evidence_ids != ["ptarmigan-pfizer-ranking", "ptarmigan-pfizer-sh2"]:
+        raise SystemExit(f"Expected the ranking and SH2 citations, got {evidence_ids}.")
+    for record in records:
+        source = await call("get_source", {"evidence_id": record["evidence_id"]})
+        if source.get("record") != record:
+            raise SystemExit(f"Source lookup did not match {record['evidence_id']}.")
+        print("get_source ·", record["source_locator"], record["source_url"])
+    return evidence_ids
+
+
 async def main() -> None:
     # The MCP SDK passes only its standard environment and these explicit overrides.
     server = StdioServerParameters(
@@ -28,15 +40,13 @@ async def main() -> None:
             search = await call("search_evidence", pair)
             records = search["records"]
             print(f"search_evidence · {len(records)} records for {pair['compound']} / {pair['protein']}")
-            for record in records:
-                source = await call("get_source", {"evidence_id": record["evidence_id"]})
-                print("get_source ·", source["record"]["source_locator"], source["record"]["source_url"])
+            evidence_ids = await resolve_citations(records, call)
 
             verdict = await call("verify_claim", {
                 **pair,
                 "statement": "The screen confirms that the patent compounds bind directly to the STAT6 SH2 domain.",
                 "claim_kind": "direct_binding",
-                "evidence_ids": [record["evidence_id"] for record in records],
+                "evidence_ids": evidence_ids,
             })
             print("verify_claim ·", json.dumps({
                 key: verdict[key] for key in ("status", "publishable", "verifier", "reason")
