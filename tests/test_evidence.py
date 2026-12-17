@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import csv
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,6 +14,18 @@ def public_repository():
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_concurrent_search_and_get_preserve_evidence(self):
+        repository = public_repository()
+
+        def check_records(compound):
+            rows = repository.search(compound, "ERK")
+            ids = [f"decryptm-{compound}-erk-binding", f"decryptm-{compound}-erk-cell"]
+            self.assertEqual([row.evidence_id for row in rows], ids)
+            self.assertEqual([repository.get(key) for key in ids], rows)
+
+        with ThreadPoolExecutor(max_workers=6) as readers:
+            list(readers.map(check_records, ["afatinib", "dasatinib"] * 60))
+
     def test_swapping_csv_changes_records_not_search_contract(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "other.csv"

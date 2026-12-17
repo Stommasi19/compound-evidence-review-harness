@@ -27,3 +27,13 @@ input, button { font: inherit; padding: 9px 12px; border: 1px solid var(--line);
 button { color: white; background: var(--green); cursor: pointer; }
 button:disabled { opacity: .65; cursor: progress; }
 :focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.trace { margin: 5px 0 34px; border-block: 1px solid var(--line); padding: 22px 0; }
+.trace-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.trace-heading h2 { margin: 0; }
+.trace button { background: transparent; color: var(--green); }
+.steps { margin: 14px 0 12px; padding-left: 28px; }
+.steps li { color: var(--green); margin-bottom: 4px; }
+.steps details { color: var(--ink); margin: 0; border: 0; border-bottom: 1px solid var(--line); padding: 9px 4px; }
+.steps details > p { margin: 8px 0 0; }
+.steps .entry { padding: 10px 0; margin-bottom: 0; }
+.assay { font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; font-weight: 700; color: var(--green); }

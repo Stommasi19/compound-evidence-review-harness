@@ -1,6 +1,6 @@
 # Compound Evidence Review
 
-Compare the assay evidence behind two compound claims. The app groups observations by compound, links each one to its source, and displays which proposed claims cleared the evidence gate. The public example is curated from [decryptM Figure 1G](https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1). It is a saved replay with a scripted verifier. Live mode is a separate path.
+Compare the assay evidence behind two compound claims. The app groups observations by compound, links each one to its source, and displays which proposed claims cleared the evidence gate. The review trace shows the question, actual evidence lookups and returned records, proposed claims with citations, and verification outcomes. The public example is curated from [decryptM Figure 1G](https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1). Use **Replay steps** to walk through the saved, scripted example. Live mode streams the same observable events while a configured model runs.
 
 ## Run locally
 

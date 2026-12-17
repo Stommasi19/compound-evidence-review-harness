@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .contracts import Claim, ClaimSet, ReviewInput, Verdict, Verifier
 from .repository import Evidence, EvidenceRepository
@@ -22,6 +22,12 @@ class Drafter(Protocol):
         """Draft claims using evidence tools supplied by the review."""
 
 
+class ReviewStep(BaseModel):
+    title: str
+    detail: str
+    evidence: list[Evidence] = Field(default_factory=list)
+
+
 @dataclass
 class Ledger:
     repository: EvidenceRepository
@@ -30,12 +36,21 @@ class Ledger:
     records: dict[str, Evidence] = field(default_factory=dict)
     pairs: dict[str, list[Evidence]] = field(default_factory=dict)
     truncated: set[str] = field(default_factory=set)
+    steps: list[ReviewStep] = field(default_factory=list)
+    on_step: Callable[[ReviewStep], None] | None = None
+
+    def record(self, title: str, detail: str, evidence: list[Evidence] | None = None) -> None:
+        step = ReviewStep(title=title, detail=detail, evidence=evidence or [])
+        self.steps.append(step)
+        if self.on_step:
+            self.on_step(step)
 
     def search(self, compound: str, protein: str, *, origin: str = "agent") -> dict:
         key = compound.strip().casefold()
         if key not in {item.casefold() for item in self.request.compounds} or (
             protein.strip().casefold() != self.request.protein.casefold()
         ):
+            self.record("Tool call rejected", "The search was outside the compound and target scope of this review.")
             return {"error": "Search only for the compound and protein named in this review."}
         all_records = self.repository.search(compound, protein)
         records = all_records[:MAX_PAIR_RECORDS]
@@ -52,6 +67,11 @@ class Ledger:
                 "returned": [record.evidence_id for record in records],
             }
         )
+        self.record(
+            "Coverage check" if origin == "harness" else "Tool call · search_evidence",
+            f"{compound} / {protein} · {len(records)} of {len(all_records)} matching observations returned",
+            records,
+        )
         return {"records": [record.model_dump() for record in records], "matched": len(all_records)}
 
     def call(self, name: str, args: dict) -> dict:
@@ -59,7 +79,13 @@ class Ledger:
             return self.search(args["compound"], args["protein"])
         if name == "get_source" and isinstance(args.get("evidence_id"), str):
             record = self.records.get(args["evidence_id"])
+            self.record(
+                "Tool call · get_source",
+                record.source_locator if record else "The requested source ID was absent from the ledger.",
+                [record] if record else [],
+            )
             return {"record": record.model_dump()} if record else {"error": "Retrieve this ID with search first."}
+        self.record("Tool call rejected", "The model requested an unknown tool or supplied invalid parameters.")
         return {"error": "Unknown tool or invalid parameters."}
 
 
@@ -73,6 +99,7 @@ class ReviewReport(BaseModel):
     decisions: list[dict]
     gaps: list[str]
     mode: str
+    steps: list[ReviewStep] = Field(default_factory=list)
 
 
 def evaluate(claim: Claim, ledger: Ledger, verifier: Verifier) -> Verdict:
@@ -104,16 +131,33 @@ def evaluate(claim: Claim, ledger: Ledger, verifier: Verifier) -> Verdict:
 
 
 def review(
-    request: ReviewInput, repository: EvidenceRepository, drafter: Drafter, verifier: Verifier, *, mode: str
+    request: ReviewInput,
+    repository: EvidenceRepository,
+    drafter: Drafter,
+    verifier: Verifier,
+    *,
+    mode: str,
+    on_step: Callable[[ReviewStep], None] | None = None,
 ) -> ReviewReport:
-    ledger = Ledger(repository, request)
+    ledger = Ledger(repository, request, on_step=on_step)
+    ledger.record("Question", request.question)
     # Ensure that every requested pair is searched even if the model skips one.
     for compound in request.compounds:
         ledger.search(compound, request.protein, origin="harness")
     drafts = drafter.draft(request, ledger.call) if ledger.records else ClaimSet(claims=[])
     decisions = []
     for claim in drafts.claims:
+        cited = [ledger.records[evidence_id] for evidence_id in dict.fromkeys(claim.evidence_ids)
+                 if evidence_id in ledger.records]
+        ledger.record("Proposed claim", claim.statement, cited)
         verdict = evaluate(claim, ledger, verifier)
+        context = [] if verdict.verifier == "ledger" else ledger.pairs[claim.compound.casefold()]
+        label = "Supported in assay context" if verdict.publishable else f"Held · {verdict.status}"
+        ledger.record(
+            f"Verification · {label}",
+            f"{claim.compound} · {verdict.verifier}. {verdict.reason}",
+            context,
+        )
         decisions.append({
             "claim": claim.model_dump(), "verdict": verdict.model_dump(), "publishable": verdict.publishable
         })
@@ -123,5 +167,5 @@ def review(
     ]
     return ReviewReport(
         request=request, dataset=repository.name, revision=repository.revision, searches=ledger.searches,
-        evidence=list(ledger.records.values()), decisions=decisions, gaps=gaps, mode=mode,
+        evidence=list(ledger.records.values()), decisions=decisions, gaps=gaps, mode=mode, steps=ledger.steps,
     )
