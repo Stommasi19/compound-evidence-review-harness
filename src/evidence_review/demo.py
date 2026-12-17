@@ -18,6 +18,7 @@ class DemoDrafter:
             records = {record["assay_type"]: record for record in result["records"]}
             binding = records["binding"]
             cellular = records["phosphoproteomics"]
+            call("get_source", {"evidence_id": binding["evidence_id"]})
             claims.extend([
                 Claim(
                     kind="reported_assay_observation", compound=compound, protein=request.protein,

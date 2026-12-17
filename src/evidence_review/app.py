@@ -1,18 +1,23 @@
 """Single-page demo and locally configured live review endpoint."""
 
 from contextlib import asynccontextmanager
+import json
+import logging
 import os
 from pathlib import Path
+from queue import Queue
 import sqlite3
+from threading import Thread
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .audit import AuditStore
 from .config import PACKAGE, configured_drafter, configured_repository, configured_verifier
 from .contracts import ReviewInput
 from .demo import demo_report
-from .review import DraftError, review
+from .review import DraftError, ReviewStep, review
 
 
 @asynccontextmanager
@@ -43,13 +48,44 @@ def live_review(body: ReviewInput, request: Request):
     state = request.app.state
     if not state.drafter:
         raise HTTPException(status_code=503, detail="Configure a local or approved drafting endpoint first.")
+
+    if "application/x-ndjson" in request.headers.get("accept", ""):
+        return StreamingResponse(review_events(body, state), media_type="application/x-ndjson")
+    return save_review(body, state)
+
+
+def save_review(body: ReviewInput, state, on_step=None):
     try:
-        report = review(body, state.repository, state.drafter, state.verifier, mode="live")
+        report = review(body, state.repository, state.drafter, state.verifier, mode="live", on_step=on_step)
         return state.audit.save(report)
     except DraftError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except (OSError, sqlite3.Error) as exc:
         raise HTTPException(status_code=500, detail="The review could not be saved to the local ledger.") from exc
+
+
+def review_events(body: ReviewInput, state):
+    """Stream observable events while the synchronous provider adapters are working."""
+    events: Queue[dict | None] = Queue()
+
+    def step_started(step: ReviewStep) -> None:
+        events.put({"type": "step", "step": step.model_dump(mode="json")})
+
+    def run() -> None:
+        try:
+            report = save_review(body, state, on_step=step_started)
+            events.put({"type": "report", "report": report.model_dump(mode="json")})
+        except HTTPException as exc:
+            events.put({"type": "error", "message": exc.detail})
+        except Exception:
+            logging.getLogger(__name__).exception("Unexpected review failure")
+            events.put({"type": "error", "message": "The review could not be completed."})
+        finally:
+            events.put(None)
+
+    Thread(target=run, daemon=True).start()
+    while (event := events.get()) is not None:
+        yield json.dumps(event) + "\n"
 
 
 app.mount("/", StaticFiles(directory=PACKAGE / "web", html=True), name="web")
