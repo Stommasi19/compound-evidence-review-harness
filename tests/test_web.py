@@ -51,6 +51,35 @@ class DemoTests(unittest.TestCase):
                 self.assertEqual(result["mode"], "saved example · scripted verification")
                 self.assertEqual(client.post("/api/reviews", json=REQUEST.model_dump()).status_code, 503)
 
+    def test_live_review_respects_accept_preferences(self):
+        cases = [
+            ("application/json", "application/json"),
+            ("*/*", "application/json"),
+            ("application/json, application/x-ndjson;q=0", "application/json"),
+            ("application/x-ndjson;q=bad", "application/json"),
+            ("application/x-ndjson;q=0.4", "application/x-ndjson"),
+            ("Application/X-NDJSON", "application/x-ndjson"),
+            ("application/x-ndjson;Q=0.2, application/json;q=0.8", "application/json"),
+            ("application/json;q=0.2, application/x-ndjson;q=0.8", "application/x-ndjson"),
+            ("application/x-ndjson;q=0.2, */*", "application/json"),
+            ("application/x-ndjson-extra", "application/json"),
+        ]
+        with TemporaryDirectory() as tmp, patch.dict(os.environ, {
+            "EVIDENCE_FILE": "", "REVIEW_LEDGER": str(Path(tmp) / "ledger.sqlite3"),
+        }), patch("evidence_review.app.configured_drafter", return_value=DemoDrafter()), patch(
+            "evidence_review.app.configured_verifier", return_value=DemoVerifier()
+        ):
+            with TestClient(app) as client:
+                for accept, expected in cases:
+                    with self.subTest(accept=accept):
+                        response = client.post("/api/reviews", json=REQUEST.model_dump(), headers={"Accept": accept})
+                        self.assertEqual(response.status_code, 200)
+                        self.assertEqual(response.headers["content-type"], expected)
+                        if expected == "application/json":
+                            self.assertTrue(response.json()["run_id"])
+                        else:
+                            self.assertEqual(json.loads(response.text.splitlines()[-1])["type"], "report")
+
     def test_live_review_streams_question_tools_and_verdict_before_report(self):
         with TemporaryDirectory() as tmp, patch.dict(os.environ, {
             "EVIDENCE_FILE": "", "REVIEW_LEDGER": str(Path(tmp) / "ledger.sqlite3"),

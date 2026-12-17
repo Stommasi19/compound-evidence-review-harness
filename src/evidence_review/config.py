@@ -2,15 +2,16 @@
 
 import os
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from .contracts import Verifier
 from .providers import (
+    LOCAL_MODEL_HOSTS,
     FallbackVerifier,
     JevVerifier,
     OpenAICompatibleDrafter,
     OpenAICompatibleVerifier,
     UnavailableVerifier,
+    model_url,
 )
 from .repository import SqliteRepository
 
@@ -35,11 +36,16 @@ def remote_evidence_allowed() -> bool:
 
 def model_endpoint() -> tuple[str, str] | None:
     base = os.getenv("REVIEW_BASE_URL", "https://api.openai.com/v1")
-    host = urlsplit(base).hostname
-    if host not in {"localhost", "127.0.0.1", "::1"} and not remote_evidence_allowed():
+    url = model_url(base)
+    if not url or (url.host not in LOCAL_MODEL_HOSTS and not remote_evidence_allowed()):
         return None
-    provider_key = "ANTHROPIC_API_KEY" if host == "api.anthropic.com" else "OPENAI_API_KEY"
-    return base, os.getenv("REVIEW_API_KEY") or os.getenv(provider_key, "")
+    key = os.getenv("REVIEW_API_KEY", "")
+    if not key and url.scheme == "https" and url.port is None:
+        if url.host == "api.openai.com":
+            key = os.getenv("OPENAI_API_KEY", "")
+        elif url.host == "api.anthropic.com":
+            key = os.getenv("ANTHROPIC_API_KEY", "")
+    return base, key
 
 
 def configured_verifier() -> Verifier:
