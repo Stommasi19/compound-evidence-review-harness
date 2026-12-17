@@ -1,6 +1,7 @@
 """Record a public-data MCP session using the signed-in Codex CLI for both roles."""
 
 import argparse
+import csv
 from datetime import datetime, timezone
 import json
 import os
@@ -10,7 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 from textwrap import fill
 
-from evidence_review.config import public_repository
+from evidence_review.config import PUBLIC_DATA, public_repository
 from evidence_review.contracts import Claim, Verdict
 from evidence_review.mcp_server import create_server
 from evidence_review.providers import ModelAssessment, SUPPORT_INSTRUCTIONS
@@ -65,7 +66,20 @@ class CodexVerifier:
         return Verdict(verifier="Codex", **assessment.model_dump())
 
 
+def agent_instructions() -> str:
+    """Give the agent the public search vocabulary without any assay results."""
+    with PUBLIC_DATA.open(encoding="utf-8-sig", newline="") as data:
+        pairs = sorted({(row["protein"], row["compound"]) for row in csv.DictReader(data)})
+    return (
+        INSTRUCTIONS + " Search exact compound names. Never use blanks, wildcards or invented names. "
+        "If a question says 'either compound' and the target has exactly two listed compounds, "
+        "compare those two and name them in the answer. If ambiguous, ask for the missing names. "
+        "Public target and compound pairs: " + json.dumps(pairs)
+    )
+
+
 def capture(question: str) -> dict:
+    instructions = agent_instructions()
     config = {
         "command": sys.executable, "args": [str(Path(__file__).resolve()), "--serve"],
         "enabled_tools": list(TOOLS), "default_tools_approval_mode": "approve", "tool_timeout_sec": 110,
@@ -78,19 +92,25 @@ def capture(question: str) -> dict:
             [*CLI, *options, "--json", "-"], cwd=work, env=codex_env(),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
         ) as process:
-            process.stdin.write(INSTRUCTIONS + "\n\n" + question)
+            process.stdin.write(instructions + "\n\n" + question)
             process.stdin.close()
-            transcript = collect(question, (json.loads(line) for line in process.stdout))
+            try:
+                transcript = collect(question, (json.loads(line) for line in process.stdout), instructions)
+            finally:
+                # A parser error must not close the CLI's pipe while it is writing the final events.
+                for _ in process.stdout:
+                    pass
             if process.wait():
                 raise RuntimeError("Codex failed. Check your ChatGPT login and CLI version.")
     return transcript
 
 
-def collect(question, events):
-    """Keep the actual tool arguments, structured responses and final answer only."""
+def collect(question, events, instructions=INSTRUCTIONS):
+    """Record calls in order, including failed attempts that Codex can correct."""
     calls = []
     answer = None
     completed = False
+    successful = 0
     for event in events:
         if event["type"] == "turn.completed":
             completed = True
@@ -102,11 +122,22 @@ def collect(question, events):
         if item["type"] != "mcp_tool_call":
             continue
         tool = item["tool"]
-        if (item["server"] != "compound_evidence" or tool not in TOOLS or item["status"] != "completed"
-                or item.get("error") or not (item.get("result") or {}).get("structured_content")):
-            raise RuntimeError(f"Unexpected or failed MCP call to {tool}. No capture saved.")
-        result = item["result"]["structured_content"]
-        args = item["arguments"]
+        if item["server"] != "compound_evidence" or tool not in TOOLS:
+            raise RuntimeError("Unexpected MCP tool. No capture saved.")
+        args = item.get("arguments") or {}
+        response = item.get("result") or {}
+        result = response.get("structured_content")
+        if item["status"] != "completed" or item.get("error") or not result or result.get("error"):
+            # Keep raw CLI diagnostics and validation payloads out of shareable transcripts.
+            message = "Tool call failed. Check the arguments and MCP connection."
+            if tool == "search_evidence" and not all(
+                str(args.get(field) or "").strip() for field in ("compound", "protein")
+            ):
+                message = "Search requires both a compound name and a protein."
+            print(f"  {tool}  {message}", file=sys.stderr)
+            calls.append({"tool": tool, "arguments": args, "result": {"error": message}})
+            continue
+        successful += 1
         calls.append({"tool": tool, "arguments": args, "result": result})
         if tool == "verify_claim":
             print("\n" + fill("verify_claim   " + args["statement"], 86, subsequent_indent="    "))
@@ -114,11 +145,12 @@ def collect(question, events):
             print(fill(f"{label}   {result['reason']}", 86, initial_indent="  ", subsequent_indent="    "), flush=True)
         else:
             print(f"{tool:16} {' / '.join(args.values())}", flush=True)
-    if not completed or not answer or not calls:
-        raise RuntimeError("No complete MCP session. Check Codex login and tool access.")
+    if not completed or not answer or not successful:
+        detail = answer if completed and answer and not calls else "Check Codex login and MCP tool access."
+        raise RuntimeError(f"No complete MCP session. {detail}")
     return {
         "format": "codex-mcp-v1", "captured_at": datetime.now(timezone.utc).isoformat(),
-        "instructions": INSTRUCTIONS, "verifier_instructions": CHECK,
+        "instructions": instructions, "verifier_instructions": CHECK,
         "question": question, "calls": calls, "answer": answer,
     }
 
@@ -138,7 +170,10 @@ def main():
     if not question or len(question) > 500:
         parser.error("Enter a public-data question of 1–500 characters.")
     print("Codex · public evidence · MCP", flush=True)
-    transcript = capture(question)
+    try:
+        transcript = capture(question)
+    except (RuntimeError, OSError, ValueError) as exc:
+        parser.exit(1, f"Capture failed. {exc}\n")
     args.output.parent.mkdir(exist_ok=True, parents=True)
     with args.output.open("x", encoding="utf-8") as out:
         json.dump(transcript, out, indent=2, ensure_ascii=False)

@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import subprocess
@@ -8,7 +9,7 @@ from evidence_review.config import PACKAGE, public_repository
 from evidence_review.mcp_server import create_server
 from evidence_review.providers import UnavailableVerifier
 from evidence_review.contracts import Claim
-from examples.capture_codex import CodexVerifier, codex_env, collect
+from examples.capture_codex import CodexVerifier, agent_instructions, capture, codex_env, collect
 
 
 class CaptureTests(unittest.TestCase):
@@ -38,6 +39,38 @@ class CaptureTests(unittest.TestCase):
             call["item"]["status"] = "failed"
             with self.assertRaises(RuntimeError):
                 collect("Question?", [call, final, done])
+
+    def test_search_vocabulary_contains_names_without_assay_results(self):
+        prompt = agent_instructions()
+        for compound in ("Afatinib", "Dasatinib"):
+            self.assertIn(json.dumps(["ERK (MAPK1/3)", compound]), prompt)
+            for record in public_repository().search(compound, "ERK"):
+                self.assertNotIn(record.observation, prompt)
+                self.assertNotIn(record.evidence_id, prompt)
+
+    def test_failed_search_does_not_abort_corrected_call(self):
+        failed = {"type": "mcp_tool_call", "server": "compound_evidence", "tool": "search_evidence",
+                  "arguments": {"compound": "", "protein": "ERK"}, "status": "failed",
+                  "result": {"structured_content": None, "content": [{"text": "raw diagnostic"}]}}
+        retry = {**failed, "arguments": {"compound": "Afatinib", "protein": "ERK"}, "status": "completed",
+                 "result": {"structured_content": {"records": [], "matched": 0}}}
+        final = {"type": "agent_message", "phase": "final_answer", "text": "Finished."}
+        events = [{"type": "item.completed", "item": item} for item in (failed, retry, final)]
+        with patch("builtins.print"):
+            run = collect("Question?", events + [{"type": "turn.completed"}])
+        first, second = run["calls"]
+        self.assertIn("compound name", first["result"]["error"])
+        self.assertNotIn("raw diagnostic", json.dumps(run))
+        self.assertEqual(second["arguments"]["compound"], "Afatinib")
+        self.assertEqual(run["answer"], "Finished.")
+
+    def test_drain_child_output_before_raising_parser_error(self):
+        with patch("examples.capture_codex.subprocess.Popen") as popen:
+            proc = popen.return_value.__enter__.return_value
+            proc.stdout = io.StringIO('invalid json\n{"type":"turn.completed"}\n')
+            with self.assertRaises(json.JSONDecodeError):
+                capture("Question?")
+            self.assertEqual(proc.stdout.read(), "")
 
     def test_verification_is_isolated_and_fails_closed(self):
         repo = public_repository()

@@ -16,6 +16,8 @@ After [local setup](#run-locally), run this in a second terminal with the virtua
 python examples/capture_codex.py --output .review/my-run.json
 ```
 
+The recorder starts its own MCP server over stdio. No web server or separate MCP process is required to record a question. Codex receives the available compound and protein names and must call the tools for the observations. Name the compounds explicitly when possible, for example “Do the assays support direct ERK binding by Afatinib or Dasatinib?”
+
 Try asking “Does the decrease in chromatin-associated Menin after M-1121 treatment establish whole-cell loss?” Choose a new filename for each run. In the web app select **Replay Codex runs → Open local transcript** and pick the JSON. Your browser reads it locally. You can also replay the two included sessions without a login.
 
 [The recorder](examples/capture_codex.py) gives a fresh, read-only Codex session access to three MCP tools for the bundled public data. Codex chooses the searches, citations and claims. The ledger checks the compound, target and evidence type. For claims that pass those rules, a separate Codex session receives the claim, citations and matching observations, including any omitted by the agent. It returns a verdict and reason. If that session fails, the verdict is unavailable.

@@ -25,7 +25,7 @@ QUESTIONS = {
     ),
     "erk": ReviewInput(
         compounds=["Afatinib", "Dasatinib"], protein="ERK",
-        question="Do the cited assays support a direct ERK-binding claim for either compound?",
+        question="Do the cited assays support direct ERK binding by Afatinib or Dasatinib?",
     ),
 }
 

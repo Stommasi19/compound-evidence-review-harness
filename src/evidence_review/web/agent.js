@@ -24,7 +24,9 @@ function source(row) {
 function callView({tool, arguments: args, result}) {
   const panel = document.createElement("div");
   panel.append(node("p", tool, "eyebrow"));
-  if (tool === "get_source" && result.record) {
+  if (result.error) {
+    panel.append(node("p", result.error, "status"));
+  } else if (tool === "get_source" && result.record) {
     panel.append(node("h2", result.record.compound + " / " + result.record.protein), source(result.record));
   } else if (tool === "search_evidence") {
     panel.append(node("h2", args.compound + " / " + args.protein),
@@ -38,8 +40,6 @@ function callView({tool, arguments: args, result}) {
       panel.append(node("h3", args.evidence_ids.includes(row.evidence_id) ? "Cited record" : "Additional context"),
         source(row));
     }
-  } else if (result.error) {
-    panel.append(node("p", result.error, "status"));
   } else {
     throw new Error("Unknown tool result");
   }
@@ -81,7 +81,7 @@ function render(run, key) {
     if (call) {
       const {arguments: args, result} = call;
       const detail = result.status ? result.status + " · " + result.verifier : args.evidence_id || args.compound;
-      button.append(node("small", detail));
+      button.append(node("small", result.error ? "Failed call" : detail));
     }
     button.onclick = () => show(i);
     return button;
