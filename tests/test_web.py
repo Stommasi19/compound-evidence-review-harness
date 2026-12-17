@@ -85,3 +85,33 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(events[0]["step"]["title"], "Question")
         self.assertEqual(events[-1], {"type": "error", "message": "Controlled provider failure."})
         self.assertNotIn("report", [event["type"] for event in events])
+
+    def test_stat6_control_and_predictions_remain_distinct(self):
+        report = demo_report("stat6")
+        self.assertEqual(report.gaps, [])
+        self.assertEqual([row["publishable"] for row in report.decisions], [True, True, True, False])
+        self.assertEqual(report.decisions[-1]["verdict"]["verifier"], "ledger")
+        self.assertEqual(report.decisions[-1]["verdict"]["status"], "insufficient")
+        sources = {record.evidence_id: record.source_url for record in report.evidence}
+        self.assertEqual(sources["pdb-9big"], "https://www.rcsb.org/structure/9BIG")
+        self.assertTrue(sources["ptarmigan-pfizer-sh2"].endswith("741295v1.full#F6"))
+        self.assertTrue(sources["ptarmigan-ak1690"].endswith("741295v1.full#F12"))
+
+    def test_menin_degradation_review_includes_the_omitted_fraction(self):
+        report = demo_report("menin")
+        self.assertEqual([row["publishable"] for row in report.decisions], [True, False, True, False])
+        held = [step for step in report.steps if step.title == "Verification · Held · insufficient"]
+        self.assertEqual(len(held), 2)
+        for compound, step in zip(report.request.compounds, held):
+            self.assertEqual({row.compound for row in step.evidence}, {compound})
+            self.assertEqual(len(step.evidence), 2)
+            self.assertTrue(all(row.source_url.endswith("659727v2.full#F5") for row in step.evidence))
+
+    def test_public_examples_are_independent_of_configured_data(self):
+        from evidence_review.config import PUBLIC_DATA
+        with patch.dict(os.environ, {"EVIDENCE_FILE": str(PUBLIC_DATA), "EVIDENCE_NAME": "Private lab"}):
+            with TestClient(app) as client:
+                reports = client.get("/api/examples").json()
+                self.assertEqual(set(reports), {"stat6", "menin", "erk"})
+                self.assertEqual(client.get("/api/demo").json(), reports["erk"])
+                self.assertTrue(all(report["dataset"] != "Private lab" for report in reports.values()))
