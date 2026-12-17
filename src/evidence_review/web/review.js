@@ -48,7 +48,6 @@ const papers = {
 function toggleSteps(open) {
   byId("steps").hidden = !open;
   byId("toggle-steps").setAttribute("aria-expanded", String(open));
-  byId("next-step").hidden = !open || replayPosition >= savedSteps.length;
 }
 
 byId("toggle-steps").addEventListener("click", () => toggleSteps(byId("steps").hidden));
@@ -69,31 +68,54 @@ function showSteps(report) {
   savedSteps = report.steps || [];
   byId("steps").replaceChildren();
   byId("replay").hidden = !savedSteps.length;
-  replayPosition = savedSteps.length;
   byId("toggle-steps").textContent = "Review process · " + savedSteps.length + " steps";
   toggleSteps(false);
   savedSteps.forEach((step, index) => appendStep(step, index === 0));
 }
 
-byId("replay").addEventListener("click", () => {
-  byId("steps").replaceChildren();
-  replayPosition = 0;
-  toggleSteps(true);
-  byId("next-step").click();
-  byId("next-step").focus();
-});
-
-byId("next-step").addEventListener("click", () => {
-  appendStep(savedSteps[replayPosition], true);
-  replayPosition += 1;
-  if (replayPosition === savedSteps.length) {
-    byId("next-step").hidden = true;
-    byId("replay").focus();
+function showStep(position) {
+  replayPosition = position;
+  const step = savedSteps[position];
+  const previous = savedSteps[position - 1];
+  const content = byId("step-content");
+  content.replaceChildren();
+  byId("step-title").textContent = step.title;
+  // Keep the proposed claim beside its verdict, including when the ledger stops it before model review.
+  const isVerdict = step.title.startsWith("Verification") && previous?.title === "Proposed claim";
+  byId("step-title").classList.toggle("held", step.title.startsWith("Verification · Held"));
+  if (isVerdict) {
+    content.append(element("blockquote", previous.detail));
   }
+  content.append(element("p", step.detail, "step-detail"));
+  const records = element("div", "", "step-records");
+  const showCitations = isVerdict && !step.evidence.length && previous.evidence.length > 0;
+  if (showCitations) content.append(element("p", "Citations in the proposed claim", "eyebrow"));
+  for (const record of showCitations ? previous.evidence : step.evidence) records.append(observation(record));
+  content.append(records);
+  byId("step-progress").max = savedSteps.length;
+  byId("step-progress").value = position + 1;
+  byId("step-number").textContent = "Step " + (position + 1) + " of " + savedSteps.length;
+  byId("previous-step").disabled = position === 0;
+  byId("next-step").textContent = position === savedSteps.length - 1 ? "Finish" : "Next step";
+  byId("step-title").parentElement.scrollTop = 0;
+}
+
+const walkthrough = byId("walkthrough");
+byId("replay").addEventListener("click", () => {
+  showStep(0);
+  walkthrough.showModal();
+});
+byId("close-replay").addEventListener("click", () => walkthrough.close());
+byId("previous-step").addEventListener("click", () => showStep(replayPosition - 1));
+byId("next-step").addEventListener("click", () => {
+  if (replayPosition + 1 === savedSteps.length) walkthrough.close();
+  else showStep(replayPosition + 1);
 });
 
 function render(report, paper) {
   byId("mode").textContent = report.mode;
+  byId("step-mode").textContent = report.mode;
+  byId("case-name").textContent = report.request.protein + "  /  " + report.request.compounds.join("  ·  ");
   byId("title").textContent = report.request.question;
   byId("dataset").textContent = report.dataset + " · Dataset " + report.revision;
   const comparison = byId("comparison");
@@ -202,7 +224,6 @@ byId("review-form").addEventListener("submit", async (event) => {
   byId("comparison").replaceChildren();
   byId("gaps").hidden = true;
   byId("replay").hidden = true;
-  byId("next-step").hidden = true;
   byId("mode").textContent = "Live review";
   byId("title").textContent = fields.get("question");
   byId("dataset").textContent = "";
@@ -211,7 +232,6 @@ byId("review-form").addEventListener("submit", async (event) => {
     const compounds = [fields.get("compound"), fields.get("second")].map((value) => value.trim()).filter(Boolean);
     const report = await streamReview({compounds, protein: fields.get("protein"), question: fields.get("question")});
     savedSteps = report.steps;
-    replayPosition = savedSteps.length;
     byId("toggle-steps").textContent = "Review process · " + savedSteps.length + " steps";
     byId("replay").hidden = !savedSteps.length;
     render(report);

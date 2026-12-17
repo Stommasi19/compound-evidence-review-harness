@@ -34,7 +34,23 @@
         <button id="replay" type="button" hidden>Replay steps</button>
       </div>
       <ol id="steps" class="steps" hidden></ol>
-      <button id="next-step" type="button" hidden>Next step</button>
+      <dialog id="walkthrough" aria-labelledby="step-title">
+        <header>
+          <span id="case-name"></span>
+          <button type="button" id="close-replay">Close</button>
+        </header>
+        <progress id="step-progress" aria-label="Review progress"></progress>
+        <div class="step-body" aria-live="polite">
+          <p class="eyebrow" id="step-mode"></p>
+          <h2 id="step-title"></h2>
+          <div id="step-content"></div>
+        </div>
+        <footer>
+          <button type="button" id="previous-step">Previous</button>
+          <span id="step-number"></span>
+          <button type="button" id="next-step" autofocus>Next step</button>
+        </footer>
+      </dialog>
     </section>
     <section id="comparison" class="comparison" aria-label="Compound comparison"></section>
     <section id="gaps" class="gaps" hidden aria-label="Evidence gaps"></section>
