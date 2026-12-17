@@ -1,6 +1,14 @@
 # Compound Evidence Review
 
-Review a compound claim against the observations an agent retrieved, including evidence it left out of its proposed answer. The demo opens with a short answer and figure links. **Replay steps** shows the searches, records, proposed claims and verification decisions.
+A Python harness and MCP server for checking compound claims against cited evidence. The harness looks up each compound independently, checks the draft’s citations and passes the verifier any relevant observations the draft left out.
+
+**Can a crystal structure for one compound confirm the binding site of another?** In this local run, the ledger holds back a direct-binding claim about a patent series. The cited screen predicts a site, and the crystal structure belongs to a different compound.
+
+![Local STAT6 review showing the question, evidence lookups, sources, proposed claims and the ledger withholding a binding claim](docs/stat6-review.gif)
+
+[Open the GIF](docs/stat6-review.gif) · [Read the cited records](src/evidence_review/data/public.csv) · [Run the MCP check](examples/verify_stat6.py)
+
+The 41-second recording shows all 17 steps of a saved review. The draft and model verdicts are scripted. The SQLite queries, citation checks and final decision to withhold the claim run locally without credentials.
 
 ## Questions from the papers
 
@@ -8,7 +16,7 @@ Review a compound claim against the observations an agent retrieved, including e
 - **Regulome · Menin** (`#menin`). Does losing Menin from chromatin establish degradation? [Figure 5A](https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5) of the regulome preprint shows a corresponding rise in nucleoplasmic Menin for both M-1121 and VTP50469. Open a held verification step to see the fraction omitted from the claim.
 - **decryptM · ERK** (`#erk`). Does a cellular response establish direct binding? [Figure 1G](https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1) separates cellular phosphoproteomics from the Kinobeads assay.
 
-These independent examples use manually curated public findings. The saved summaries, drafts and verifier responses are scripted. Searches, citation checks and the requirement for binding evidence run through the same ledger as live reviews. No Talus systems or private data are accessed. Select a paper to fill the live form when a model is configured. Only **Run review** submits the question to that model, using the configured dataset.
+These examples use manually curated public findings. No Talus systems or private data are accessed. With a model configured, selecting a paper fills the form. **Run review** submits that question against the configured dataset.
 
 ## Run locally
 
@@ -21,7 +29,24 @@ python -m pip install -e .
 uvicorn evidence_review.app:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000. To build the keyless static example, run `python -m evidence_review.demo --output dist` and serve `dist/` from an ordinary static web host.
+Open http://127.0.0.1:8000 and select **Replay steps** to move through the review at your own pace. Expand **Review process** to inspect the full trace.
+
+To build the keyless static example, run `python -m evidence_review.demo --output dist` and serve `dist/` from an ordinary static web host.
+
+### Reproduce the last decision over MCP
+
+After installation, run `python examples/verify_stat6.py`. This starts a separate MCP server over stdio, searches the public records, resolves both citations and submits the direct-binding claim. No browser, running web service or model key is required.
+
+The Web UI calls the harness directly. The MCP client calls the same evidence gate through `verify_claim`. For this example, both paths return the same decision.
+
+```json
+{
+  "status": "insufficient",
+  "publishable": false,
+  "verifier": "ledger",
+  "reason": "The citations lack direct binding evidence for this compound and target."
+}
+```
 
 ## Use an existing agent
 
