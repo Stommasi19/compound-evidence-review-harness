@@ -42,26 +42,54 @@ DRAFT_INSTRUCTIONS = (
 )
 
 
-class OpenAICompatibleDrafter:
+LOCAL_MODEL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def model_url(base: str) -> httpx.URL | None:
+    try:
+        url = httpx.URL(base)
+        if url.scheme not in {"http", "https"} or not url.host or url.userinfo or url.query or url.fragment:
+            return None
+        if url.port is not None and not 1 <= url.port <= 65535:
+            return None
+        return url
+    except (httpx.InvalidURL, ValueError):
+        return None
+
+
+class _OpenAICompatibleModel:
+    timeout: int
+
     def __init__(self, base_url: str, model: str, api_key: str = "", client: httpx.Client | None = None):
-        self.endpoint = base_url.rstrip("/") + "/chat/completions"
+        url = model_url(base_url)
+        self.endpoint = str(url).rstrip("/") + "/chat/completions" if url else None
         self.model = model
         self.api_key = api_key
-        self.client = client or httpx.Client(timeout=25)
+        trust_env = url is not None and url.host not in LOCAL_MODEL_HOSTS
+        self.client = client or httpx.Client(timeout=self.timeout, trust_env=trust_env)
+
+    def _message(self, messages: list[dict], **options) -> dict:
+        if not self.endpoint:
+            raise ValueError("Invalid model endpoint.")
+        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+        response = self.client.post(
+            self.endpoint, headers=headers, json={"model": self.model, "messages": messages, **options}
+        )
+        response.raise_for_status()
+        return response.json()["choices"][0]["message"]
+
+
+class OpenAICompatibleDrafter(_OpenAICompatibleModel):
+    timeout = 25
 
     def draft(self, request: ReviewInput, call: EvidenceCall) -> ClaimSet:
         messages = [
             {"role": "system", "content": DRAFT_INSTRUCTIONS},
             {"role": "user", "content": request.model_dump_json()},
         ]
-        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         try:
             for _ in range(4):
-                response = self.client.post(
-                    self.endpoint, headers=headers, json={"model": self.model, "messages": messages, "tools": TOOLS}
-                )
-                response.raise_for_status()
-                message = response.json()["choices"][0]["message"]
+                message = self._message(messages, tools=TOOLS)
                 calls = message.get("tool_calls") or []
                 if not calls:
                     return ClaimSet.model_validate_json(message["content"])
@@ -75,7 +103,7 @@ class OpenAICompatibleDrafter:
                     messages.append({
                         "role": "tool", "tool_call_id": invocation["id"], "content": json.dumps(result)
                     })
-        except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+        except (httpx.HTTPError, httpx.InvalidURL, KeyError, IndexError, TypeError, ValueError) as exc:
             raise DraftError("The model endpoint did not return a usable tool call or review.") from exc
         raise DraftError("The drafting model reached the tool-round limit.")
 
@@ -109,12 +137,8 @@ class ModelAssessment(BaseModel):
     reason: str = Field(min_length=1, max_length=600)
 
 
-class OpenAICompatibleVerifier:
-    def __init__(self, base_url: str, model: str, api_key: str = "", client: httpx.Client | None = None):
-        self.endpoint = base_url.rstrip("/") + "/chat/completions"
-        self.model = model
-        self.api_key = api_key
-        self.client = client or httpx.Client(timeout=12)
+class OpenAICompatibleVerifier(_OpenAICompatibleModel):
+    timeout = 12
 
     def assess(self, claim: Claim, cited: list[Evidence], context: list[Evidence]) -> Verdict:
         instructions = (
@@ -122,24 +146,17 @@ class OpenAICompatibleVerifier:
             + " Return only JSON with a status and a one-sentence reason. "
             + "Use supported for clear support, withheld for contradictory evidence, and insufficient otherwise."
         )
-        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         verifier = f"Model ({self.model})"
         try:
-            response = self.client.post(
-                self.endpoint, headers=headers,
-                json={
-                    "model": self.model,
-                    "messages": [
-                        {"role": "system", "content": instructions},
-                        {"role": "user", "content": json.dumps(_verification_state(claim, cited, context))},
-                    ],
-                    "max_completion_tokens": 512,
-                },
+            message = self._message(
+                [
+                    {"role": "system", "content": instructions},
+                    {"role": "user", "content": json.dumps(_verification_state(claim, cited, context))},
+                ],
+                max_completion_tokens=512,
             )
-            response.raise_for_status()
-            message = response.json()["choices"][0]["message"]
             result = ModelAssessment.model_validate_json(message["content"])
-        except (ValueError, KeyError, IndexError, TypeError, httpx.HTTPError):
+        except (ValueError, KeyError, IndexError, TypeError, httpx.HTTPError, httpx.InvalidURL):
             return Verdict(status="unavailable", reason="The model did not return a usable verdict.", verifier=verifier)
         return Verdict(status=result.status, reason=result.reason, verifier=verifier)
 

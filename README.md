@@ -28,7 +28,7 @@ Ask for evidence on Afatinib and ERK. Then call `verify_claim` with the exact pr
 
 ## Configure live mode
 
-Set `REVIEW_MODEL` to enable submissions. Set `REVIEW_BASE_URL` to an OpenAI-compatible API base including its version path, and set `REVIEW_API_KEY` if it requires a key. The default OpenAI endpoint also accepts `OPENAI_API_KEY`. The Anthropic compatibility endpoint accepts `ANTHROPIC_API_KEY`.
+Set `REVIEW_MODEL` to enable submissions. Set `REVIEW_BASE_URL` to an OpenAI-compatible API base including its version path. Use `REVIEW_API_KEY` for custom endpoints that require authentication. Without it, the server uses `OPENAI_API_KEY` only for `https://api.openai.com` and `ANTHROPIC_API_KEY` only for `https://api.anthropic.com`, both on the default HTTPS port. Drafting and verification bypass environment proxies for `localhost`, `127.0.0.1`, and `::1`.
 
 Jev is optional. With `TYPESAFE_API_KEY` configured, it verifies first; `JEV_MODEL` can pin its model. Without Jev, or when Jev cannot return a usable verdict, verification reuses the configured model endpoint. Set `REVIEW_VERIFIER_MODEL` to choose a cheaper model on that endpoint; it defaults to `REVIEW_MODEL`. A valid unsupported or insufficient Jev verdict is final. If neither verifier can return a verdict, the claim remains unavailable.
 
