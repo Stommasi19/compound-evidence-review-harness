@@ -53,8 +53,7 @@ def create_server(
         claim = Claim(
             kind=claim_kind, compound=compound, protein=protein, statement=statement, evidence_ids=evidence_ids
         )
-        ledger = Ledger(repository, ReviewInput(compounds=[compound], protein=protein, question=statement[:500]))
-        ledger.search(compound, protein)
+        ledger = Ledger.for_claim(repository, claim)
         verdict = evaluate(claim, ledger, verifier)
         return {
             **verdict.model_dump(), "publishable": verdict.publishable, "revision": repository.revision,
