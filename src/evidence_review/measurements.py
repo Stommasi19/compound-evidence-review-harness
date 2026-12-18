@@ -1,8 +1,32 @@
 """One tabular result and its acquisition context. Numeric data stays numeric in SQLite."""
 
+from decimal import Decimal, InvalidOperation
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, model_validator
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, field_validator, model_validator
+
+
+def source_rows(reader, fields: list[str]):
+    """Keep the first physical line of a record, even after blanks or quoted newlines."""
+    line = reader.line_num + 1
+    for values in reader:
+        if values:
+            if len(values) != len(fields):
+                raise ValueError(f"Row {line} has the wrong number of fields.")
+            yield line, dict(zip(fields, values))
+        line = reader.line_num + 1
+
+
+def reading_value(token: str) -> float:
+    """Do not turn a nonzero instrument value into a measured or missing zero."""
+    value = float(token)
+    if value == 0:
+        try:
+            if not Decimal(token).is_zero():
+                raise ValueError("Measurement is too small to represent as a float.")
+        except InvalidOperation as exc:
+            raise ValueError("Invalid decimal measurement.") from exc
+    return value
 
 
 class Measurement(BaseModel):
@@ -25,6 +49,11 @@ class Measurement(BaseModel):
     manifest_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     source_row: int = Field(ge=2)
     derived_from: tuple[str, ...] = ()
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def parse_reading(cls, value):
+        return reading_value(value) if isinstance(value, str) else value
 
     @model_validator(mode="after")
     def check_lineage(self):

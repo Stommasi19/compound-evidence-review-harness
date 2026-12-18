@@ -81,7 +81,7 @@ def validate_check(finding: Finding, repo: LiteratureRepository) -> None:
         raise ValueError("Verification context differs from the matching evidence.")
     checked = evaluate(finding.claim, ledger, RecordedVerifier(finding.verdict))
     expected_verifier = "Codex" if ledger.verifier_calls else "ledger"
-    if finding.verdict.verifier != expected_verifier or checked.status != finding.verdict.status:
+    if finding.verdict.verifier != expected_verifier or checked != finding.verdict:
         raise ValueError("Recorded verdict conflicts with the ledger.")
 
 
@@ -109,6 +109,8 @@ def initial_revision(run: dict, assumptions: list[str]) -> Revision:
 
 def _import_calls(run: dict, assumptions: list[str], repo: LiteratureRepository) -> Revision:
     literature = RecordedLiterature()
+    search_totals = {}
+    retrieved = {}
     initial = Revision(question=QUESTION.validate_python(run["question"]), assumptions=assumptions,
                        dataset_revision=repo.revision, dataset=run.get("dataset", "public"), evidence={}, findings={})
     for call in run["calls"]:
@@ -133,11 +135,10 @@ def _import_calls(run: dict, assumptions: list[str], repo: LiteratureRepository)
         elif tool == "search_evidence":
             validate_search(repo, args, result)
             rows = result["records"]
+            key = pair_key(args["compound"], args["protein"])
             pair = f"{args['compound']} / {args['protein']}"
-            if not rows:
-                initial.gaps.append(f"No records for {pair} at lookup time. Check the names or provide a source.")
-            elif result["matched"] > len(rows):
-                initial.gaps.append(f"Incomplete retrieval for {pair}. Review the remaining records.")
+            search_totals[key] = pair, result["matched"]
+            retrieved.setdefault(key, set()).update(row["evidence_id"] for row in rows)
         elif tool == "verify_claim":
             rows = result["evidence"]
         else:
@@ -160,6 +161,11 @@ def _import_calls(run: dict, assumptions: list[str], repo: LiteratureRepository)
             )
             validate_check(finding, repo)
             initial.findings[f"C{len(initial.findings) + 1}"] = finding
+    for key, (pair, total) in search_totals.items():
+        if total == 0:
+            initial.gaps.append(f"No records for {pair} at lookup time. Check the names or provide a source.")
+        elif len(retrieved[key]) < total:
+            initial.gaps.append(f"Incomplete retrieval for {pair}. Review the remaining records.")
     for paper_id, total in literature.totals.items():
         seen = sum(p.paper_id == paper_id for p in literature.passages.values())
         if seen < total:
