@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap');
 :root { color-scheme: light; --ink: #182827; --muted: #506361; --line: #d4dfd8; --paper: #fbfcf8; --green: #225d4b; --amber: #854d16; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 "DM Sans", system-ui, sans-serif; }

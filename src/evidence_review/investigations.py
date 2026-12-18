@@ -59,7 +59,7 @@ class Revision(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     question: str  # Historical revisions retain the exact text accepted when they were saved.
     assumptions: list[str] = Field(default_factory=list)
-    dataset: Literal["public", "bindingdb"] = "public"
+    dataset: Literal["public", "bindingdb", "km12"] = "public"
     dataset_revision: str
     evidence: dict[str, Evidence]
     findings: dict[str, Finding]

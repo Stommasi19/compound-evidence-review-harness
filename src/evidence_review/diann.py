@@ -45,6 +45,9 @@ def _cells(matrix: bytes, manifest: bytes, *, require_url: bool):
             # Multi-gene protein groups remain groups. No abundance value is
             # attributed to an individual member of an ambiguous group.
             protein = gene if gene and ";" not in gene else group
+            if len(protein) > 100:
+                # The lookup label must fit a claim. Keep the full group in result_id and the locator.
+                protein = "group-" + hashlib.sha256(group.encode()).hexdigest()
             for run, sample in samples.items():
                 raw_value = (row.get(run) or "").strip()
                 if raw_value.casefold() in {"", "na", "nan", "null"}:
@@ -60,11 +63,13 @@ def _cells(matrix: bytes, manifest: bytes, *, require_url: bool):
                 yield line, group, protein, run, sample, raw_value
 
 
-def matrix_results(matrix_path: Path, manifest_path: Path):
+def matrix_results(matrix_path: Path, manifest_path: Path, *, expected_sha256: str | None = None):
     """Yield processed abundance readings, keeping both source fingerprints and group identity."""
     matrix = matrix_path.read_bytes()
     manifest = manifest_path.read_bytes()
     digest = hashlib.sha256(matrix).hexdigest()
+    if expected_sha256 is not None and digest != expected_sha256:
+        raise ValueError(f"Unexpected matrix file or revision for {matrix_path.name}.")
     metadata = hashlib.sha256(manifest).hexdigest()
     for line, group, protein, run, sample, value in _cells(matrix, manifest, require_url=False):
         yield dict(

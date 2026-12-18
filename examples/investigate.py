@@ -103,7 +103,7 @@ def initial_revision(run: dict, assumptions: list[str]) -> Revision:
     """Import the observed calls without replaying model requests or trusting a summary as evidence."""
     if run.get("format") != "codex-mcp-v1" or not run.get("calls") or not run.get("answer"):
         raise ValueError("Expected a Codex MCP transcript.")
-    with recorder_repository(run.get("dataset") == "bindingdb") as local:
+    with recorder_repository(run.get("dataset", "public")) as local:
         return _import_calls(run, assumptions, LiteratureRepository(local))
 
 
@@ -229,7 +229,7 @@ def recheck(store: Investigations, investigation_id: str, base: int, challenge: 
     verifier = CodexVerifier(review_note=challenge.reasoning)
     # Recheck the saved passages, even if the live publication has changed or disappeared.
     saved = [row for row in previous.evidence.values() if row.evidence_id.startswith("lit-")]
-    with recorder_repository(previous.dataset == "bindingdb") as local:
+    with recorder_repository(previous.dataset) as local:
         repository = LiteratureRepository(local, saved)
         current = store.reassess(investigation_id, base, challenge, repository, verifier)
     return comparison(previous, current)
@@ -292,7 +292,7 @@ def main():
                 run = json.loads(args.recording.read_text())
             else:
                 question = QUESTION.validate_python(args.question)
-                run = capture(question, approved_queries(args), assay_demo=args.assay_demo)
+                run = capture(question, approved_queries(args), dataset=args.dataset)
             saved = store.start(initial_revision(run, args.assume))
             print(describe(saved))
         elif args.command == "show":

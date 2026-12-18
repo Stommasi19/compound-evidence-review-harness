@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 
 from .assays import AssayRepository, build_snapshot, read_table
 from .contracts import Verifier
+from .km12 import km12_repository
 from .providers import (
     LOCAL_MODEL_HOSTS,
     FallbackVerifier,
@@ -28,11 +29,17 @@ def public_repository() -> SqliteRepository:
 
 
 @contextmanager
-def recorder_repository(assay_demo: bool):
+def recorder_repository(dataset: str = "public"):
     """The signed-in recorder can only open bundled sources, never an operator's private database."""
-    if not assay_demo:
-        yield public_repository()
+    if dataset in {"public", "km12"}:
+        repo = km12_repository() if dataset == "km12" else public_repository()
+        try:
+            yield repo
+        finally:
+            repo.close()
         return
+    if dataset != "bindingdb":
+        raise ValueError("Unknown public recording dataset.")
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "public.sqlite3"
         build_snapshot(path, [read_table(PUBLIC_ASSAYS)])
