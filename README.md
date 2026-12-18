@@ -6,7 +6,54 @@
 
 [Inspect the nine calls](src/evidence_review/web/codex-dasatinib.json) · [Compare the STAT6 run](src/evidence_review/web/codex-stat6.json) · [Read the evidence](src/evidence_review/data/public.csv)
 
-The GIF replays terminal output from a real Codex CLI run with adjusted timing and highlighting. Both transcripts include the question, agent and verifier instructions, MCP arguments, structured results and final answer. They omit unrelated CLI events and login details.
+The GIF replays terminal output from a real Codex CLI run with adjusted timing and highlighting. The transcripts include the question, agent and verifier instructions, MCP arguments, structured results and final answer. They omit unrelated CLI events and login details.
+
+## KM12 case study
+
+**Can we extend a whole-cell finding to chromatin?** The [KM12 recording](src/evidence_review/web/codex-km12.json) follows a Codex session through the original replicate values, matched vehicle comparisons and an independent verifier session per claim. After [local setup](#run-locally), open [the replay](http://127.0.0.1:8000/agent.html#km12) without a login.
+
+In this run Codex made six searches, opened 11 sources and checked 14 claims. **C13** asked whether GSPT1 was unchanged in chromatin with JWJ-01-378. The verifier marked it insufficient. In **C12**, read “unchanged” as a description of the observed lysate medians. A ratio near 100% does not establish equivalence.
+
+The [published matrices](https://www.ebi.ac.uk/pride/archive/projects/PXD065035) contain protein-group abundance measurements. Each percentage below divides the median of three lysate readings by the matched DMSO median at 2 h. Both compounds were measured at 0.1 µM.
+
+| Protein group | JWJ-01-378 | CG-428 |
+| --- | ---: | ---: |
+| NTRK1 | 33.0% | 45.4% |
+| GSPT1 | 99.3% | 67.1% |
+
+The GSPT1 pattern is consistent with the separate immunoblot findings in [Kumar et al., Figure 4A–B](https://pmc.ncbi.nlm.nih.gov/articles/PMC13019748/#fig4). The recorder includes two curated summaries of that figure. These descriptive ratios alone establish neither a degradation mechanism nor fusion-specific identity.
+
+**Where a scientist comes in.** For JWJ-01-378, chromatin replicate 2 reports GSPT1 at 29,751,400 matrix units. The other replicates report 30,997.9 and 30,047.8. The NTRK1 cell for the same run is blank. The demo retains every reading and skips the ratio for incomplete triplicates or a tenfold or greater spread within a triplicate. This is a demo review rule. A scientist should inspect the source run before drawing a conclusion about this fraction.
+
+To repeat the analysis with a signed-in Codex CLI, use a new output path. The first command sends public evidence to Codex. The second imports the recording offline.
+
+```sh
+python examples/capture_codex.py --km12 --local-only --output .review/km12.json \
+  'In KM12 at 2 h and 0.1 µM, what percentage of vehicle remains for NTRK1 and GSPT1 in lysate for JWJ-01-378 and CG-428? Is the GSPT1 pattern consistent with Figure 4? Can we extend it to chromatin? Flag any run for scientist review.'
+python -m examples.investigate start --recording .review/km12.json
+```
+
+Omit `--local-only` to also allow a live Europe PMC search for PMID 41908584. The saved example uses the bundled panel and figure summaries. It works independently of full-text service availability. To challenge the recorded chromatin finding, import the bundled run, then [recheck](#challenge-one-finding) C13. Rechecks send the public claim and your reason to Codex. Claim numbers can differ in a fresh recording.
+
+```sh
+python -m examples.investigate start --recording src/evidence_review/web/codex-km12.json
+# Replace ID with the identifier printed on the first line.
+python -m examples.investigate recheck ID --base 1 --select C13 --flag C12 \
+  --judgment 'Keep fractions separate.' \
+  --reason 'Do the three JWJ-01-378 chromatin intensities support a claim of stability without resolving replicate 2?'
+```
+
+<details>
+<summary>Rebuild the 35 measurements from the deposited files</summary>
+
+Download the [lysate matrix](https://ftp.pride.ebi.ac.uk/pride/data/archive/2026/04/PXD065035/diann_report.pg_matrix_lysate.tsv) and [chromatin matrix](https://ftp.pride.ebi.ac.uk/pride/data/archive/2026/04/PXD065035/diann_report.pg_matrix_chromatin.tsv) into `.review/` using the original names. The [preparation script](examples/prepare_km12.py) verifies both SHA-256 fingerprints and selects nine runs per fraction. It keeps the original row, sample column, group identifier and file digest in the [public panel](src/evidence_review/data/km12.csv).
+
+```sh
+python -m examples.prepare_km12 .review .review/rebuilt.csv
+cmp .review/rebuilt.csv src/evidence_review/data/km12.csv
+```
+
+</details>
 
 ## Try a different question
 
@@ -18,7 +65,7 @@ python examples/capture_codex.py --output .review/my-run.json
 
 The recorder starts its own MCP server over stdio. No web server or separate MCP process is required to record a question. Codex receives the available compound and protein names and must call the tools for the observations. Name the compounds explicitly when possible, for example “Do the assays support direct ERK binding by Afatinib or Dasatinib?”
 
-Try asking “Does the decrease in chromatin-associated Menin after M-1121 treatment establish whole-cell loss?” Choose a new filename for each run. In the web app select **Replay Codex runs → Open local transcript** and pick the JSON. Your browser reads it locally. You can also replay the two included sessions without a login.
+Try asking “Does the decrease in chromatin-associated Menin after M-1121 treatment establish whole-cell loss?” Choose a new filename for each run. In the web app select **Replay Codex runs → Open local transcript** and pick the JSON. Your browser reads it locally. You can also replay the three included sessions without a login.
 
 [The recorder](examples/capture_codex.py) gives a fresh, read-only Codex session access to the three local evidence tools and three Europe PMC tools. Add `--local-only` to disable Europe PMC. Codex still receives the public question and evidence. Codex chooses the searches, citations and claims. The ledger checks the compound, target and evidence type. For claims that pass those rules, a separate Codex session receives the claim, citations and matching observations, including any omitted by the agent. It returns a verdict and reason. If that session fails, the verdict is unavailable.
 
@@ -211,7 +258,7 @@ Set `EVIDENCE_FILE` to load a CSV with the same columns as the [example](src/evi
 
 ## Import a DIA-NN protein-group matrix
 
-Supply a `report.pg_matrix.tsv` and a CSV sample manifest with `run,compound,condition,replicate,source_url`. Run names must match the matrix headers. Quantities are treated as protein-group abundance in the source matrix's units. Ambiguous protein groups keep their group identifier. Missing or zero values produce no evidence row.
+Supply a `report.pg_matrix.tsv` and a CSV sample manifest with `run,compound,condition,replicate,source_url`. Run names must match the matrix headers. Quantities are treated as protein-group abundance in the source matrix's units. Ambiguous protein groups retain their full identifier. For labels over 100 characters, search using `group-` followed by the SHA-256 of the full group identifier. The source locator retains the original. Missing or zero values produce no evidence row.
 
 ```sh
 python -m evidence_review.diann report.pg_matrix.tsv samples.csv imported-evidence.csv

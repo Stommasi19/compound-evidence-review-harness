@@ -1,12 +1,14 @@
 import argparse
+import json
 import os
 import unittest
 from unittest.mock import patch
 
 from evidence_review import km12
-from evidence_review.config import recorder_repository
+from evidence_review.config import PACKAGE, recorder_repository
 from evidence_review.mcp_server import create_server
 from evidence_review.providers import UnavailableVerifier
+from examples.investigate import initial_revision
 from examples.capture_codex import agent_instructions, approved_queries, literature_options
 
 
@@ -24,6 +26,20 @@ class PublicPanelTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(repo.search("DMSO", "GSPT1"))
             with self.assertRaises(ValueError), recorder_repository("/private"):
                 self.fail("Arbitrary data source accepted")
+
+    def test_bundled_replay_preserves_the_flagged_chromatin_context_offline(self):
+        run = json.loads((PACKAGE / "web" / "codex-km12.json").read_text())
+        revision = initial_revision(run, [])
+        self.assertEqual(revision.dataset, "km12")
+        self.assertEqual(len([r for r in revision.evidence.values() if r.measurement]), 35)
+        finding = revision.findings["C13"]
+        self.assertFalse(finding.verdict.publishable)
+        self.assertEqual(finding.claim.protein, "GSPT1")
+        self.assertEqual(finding.claim.compound, "JWJ-01-378")
+        self.assertIn("km12-fig4-JWJ-01-378", finding.claim.evidence_ids)
+        self.assertIn("km12-chromatin-JWJ-01-378-GSPT1", finding.claim.evidence_ids)
+        self.assertIn(29751400, [revision.evidence[key].measurement.value for key in finding.context_ids
+                                 if revision.evidence[key].measurement])
 
     def test_all_measurements_and_matched_lysate_comparisons(self):
         # Reference medians from PXD065035 lysate rows 993 and 1273.

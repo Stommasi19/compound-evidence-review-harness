@@ -10,6 +10,9 @@ function node(tag, value, style) {
 
 function source(row) {
   const item = node("article", "", "entry");
+  if (row.measurement || row.assay_type === "descriptive_comparison" || row.assay_type === "literature") {
+    item.append(node("p", row.assay_type.replaceAll("_", " "), "assay"));
+  }
   item.append(node("p", row.observation), node("p", row.assay_context, "quiet"));
   const link = node("a", row.source_locator);
   if (/^https?:\/\//i.test(row.source_url)) {
@@ -135,7 +138,8 @@ function render(run, key) {
 let generation = 0;
 async function load(file) {
   const id = ++generation;
-  const key = file ? null : location.hash === "#dasatinib" ? "dasatinib" : "stat6";
+  const selected = location.hash.slice(1);
+  const key = file ? null : (["dasatinib", "km12"].includes(selected) ? selected : "stat6");
   byId("session").hidden = true;
   byId("message").textContent = "Loading recording…";
   for (const link of document.querySelectorAll("#runs a")) {
