@@ -29,9 +29,10 @@ class EuropePMCTests(unittest.TestCase):
         self.assertEqual(total, 1)
         rows, gap = api.fetch(papers[0])
         self.assertIsNone(gap)
-        self.assertEqual(rows[0].text, "Compound A showed no interaction with ERK.")
-        self.assertEqual(rows[0].scope, "full text")
-        self.assertEqual(rows[0].passage_id, api.fetch(papers[0])[0][0].passage_id)
+        self.assertEqual(rows[0].scope, "abstract")
+        self.assertEqual(rows[1].text, "Compound A showed no interaction with ERK.")
+        self.assertEqual(rows[1].scope, "full text")
+        self.assertEqual(rows[1].passage_id, api.fetch(papers[0])[0][1].passage_id)
 
     def test_retry_timeout_once_and_label_abstract(self):
         attempts = []
@@ -69,3 +70,31 @@ class EuropePMCTests(unittest.TestCase):
                        response(pmcid="../secret"), httpx.Response(302, headers={"location": "https://invalid"})):
             with self.assertRaises(RetrievalError):
                 EuropePMC(httpx.MockTransport(lambda req: result)).search("test")
+
+    def test_partial_or_empty_result_list(self):
+        empty = {"hitCount": 0, "resultList": {}}
+        api = EuropePMC(httpx.MockTransport(lambda req: httpx.Response(200, json=empty)))
+        self.assertEqual(api.search("none"), (0, []))
+        mixed = response().json()
+        mixed["hitCount"] = 2
+        mixed["resultList"]["result"].insert(0, {"source": "MED"})
+        api = EuropePMC(httpx.MockTransport(lambda req: httpx.Response(200, json=mixed)))
+        count, papers = api.search("mixed")
+        self.assertEqual(count, 2)
+        self.assertEqual([paper.paper_id for paper in papers], ["MED:123"])
+
+    def test_server_error_preserves_abstract_without_retry(self):
+        calls = []
+
+        def handle(request):
+            calls.append(request)
+            if len(calls) == 1:
+                return response()
+            return httpx.Response(500, text="debug detail")
+
+        api = EuropePMC(httpx.MockTransport(handle))
+        rows, gap = api.fetch(api.search("test")[1][0])
+        self.assertEqual(len(calls), 2)
+        self.assertIn("HTTP 500", gap)
+        self.assertNotIn("debug detail", gap)
+        self.assertEqual(rows[0].scope, "abstract only")

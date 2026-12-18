@@ -35,7 +35,7 @@ class Paper(BaseModel):
 class Passage(BaseModel):
     model_config = ConfigDict(frozen=True)
     paper_id: str
-    scope: Literal["abstract only", "full text"]
+    scope: Literal["abstract only", "abstract", "full text"]
     section: str = Field(min_length=1)
     text: str = Field(min_length=1, max_length=1800)
     retrieved_at: datetime
@@ -69,13 +69,16 @@ class _Abstract(HTMLParser):
             self.parts.append(" ")
 
 
-def _passages(paper: Paper, body: bytes | None) -> list[Passage]:
+def _passages(paper: Paper, body: bytes | None, *, abstract_only: bool = True) -> list[Passage]:
     chunks = []
     if body is None:
         parser = _Abstract()
         parser.feed(paper.abstract)
+        parser.close()
+        scope = "abstract only" if abstract_only else "abstract"
         chunks.append(("Abstract", "".join(parser.parts)))
     else:
+        scope = "full text"
         root = ElementTree.fromstring(body)
         ids = [node.text for node in root.findall("./front/article-meta/article-id")
                if node.get("pub-id-type") in {"pmc", "pmcid", "pmc-uid"}]
@@ -90,12 +93,12 @@ def _passages(paper: Paper, body: bytes | None) -> list[Passage]:
         text = " ".join(content.split())
         part = 1
         while text:
-            cut = len(text) if len(text) <= 1800 else (text.rfind(" ", 0, 1801) or 1800)
+            cut = len(text) if len(text) <= 1800 else text.rfind(" ", 0, 1801)
             if cut < 1:
                 cut = 1800
             label = location if part == 1 and cut == len(text) else f"{location}, part {part}"
             passages.append(Passage(paper_id=paper.paper_id, section=label, text=text[:cut],
-                                    scope="abstract only" if body is None else "full text", retrieved_at=timestamp))
+                                    scope=scope, retrieved_at=timestamp))
             text = text[cut:].lstrip()
             part += 1
     return passages
@@ -132,13 +135,24 @@ class EuropePMC:
         try:
             result = json.loads(data)
             retrieved = datetime.now(timezone.utc)
-            papers = [
-                Paper(paper_id=f"{item['source']}:{item['id']}", title=item["title"], doi=item.get("doi"),
-                      pmcid=item.get("pmcid"), open_access=item.get("isOpenAccess") == "Y",
-                      abstract=item.get("abstractText") or "", retrieved_at=retrieved)
-                for item in result["resultList"]["result"][:PAGE_SIZE]
-            ]
-            return int(result["hitCount"]), papers
+            count = int(result["hitCount"])
+            hits = result["resultList"].get("result", [])
+            if count < 0 or not isinstance(hits, list) or count < len(hits):
+                raise ValueError("Inconsistent result count")
+            papers = []
+            for item in hits[:PAGE_SIZE]:
+                try:
+                    papers.append(Paper(
+                        paper_id=f"{item['source']}:{item['id']}", title=item["title"], doi=item.get("doi"),
+                        pmcid=item.get("pmcid"), open_access=item.get("isOpenAccess") == "Y",
+                        abstract=item.get("abstractText") or "", retrieved_at=retrieved,
+                    ))
+                except (KeyError, TypeError, ValueError, AttributeError):
+                    # Keep usable hits. The MCP response discloses how many results were omitted.
+                    continue
+            if count and not papers:
+                raise ValueError("No valid records")
+            return count, papers
         except (KeyError, TypeError, ValueError, AttributeError):
             raise RetrievalError("Invalid Europe PMC search response.") from None
 
@@ -148,7 +162,7 @@ class EuropePMC:
             try:
                 passages = _passages(paper, self._read(f"{paper.pmcid}/fullTextXML"))
                 if passages:
-                    return passages, None
+                    return _passages(paper, None, abstract_only=False) + passages, None
                 gap = "No body paragraphs returned."
             except RetrievalError as exc:
                 gap = str(exc)
