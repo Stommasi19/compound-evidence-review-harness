@@ -10,7 +10,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
 from evidence_review.config import recorder_repository
-from evidence_review.contracts import Claim, ReviewInput, Verdict
+from evidence_review.contracts import QUESTION, Claim, ReviewInput, Verdict
 from evidence_review.europe_pmc import Paper, Passage
 from evidence_review.investigations import Challenge, Finding, Investigations, Revision, comparison
 from evidence_review.ledger import Ledger, evaluate
@@ -109,8 +109,8 @@ def initial_revision(run: dict, assumptions: list[str]) -> Revision:
 
 def _import_calls(run: dict, assumptions: list[str], repo: LiteratureRepository) -> Revision:
     literature = RecordedLiterature()
-    initial = Revision(question=run["question"], assumptions=assumptions, dataset_revision=repo.revision,
-                       dataset=run.get("dataset", "public"), evidence={}, findings={})
+    initial = Revision(question=QUESTION.validate_python(run["question"]), assumptions=assumptions,
+                       dataset_revision=repo.revision, dataset=run.get("dataset", "public"), evidence={}, findings={})
     for call in run["calls"]:
         tool, args, result = call["tool"], call["arguments"], call["result"]
         if tool in LITERATURE_TOOLS:
@@ -285,7 +285,8 @@ def main():
             if args.recording:
                 run = json.loads(args.recording.read_text())
             else:
-                run = capture(args.question, approved_queries(args), assay_demo=args.assay_demo)
+                question = QUESTION.validate_python(args.question)
+                run = capture(question, approved_queries(args), assay_demo=args.assay_demo)
             saved = store.start(initial_revision(run, args.assume))
             print(describe(saved))
         elif args.command == "show":

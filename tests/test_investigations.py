@@ -1,4 +1,6 @@
+from contextlib import closing
 from pathlib import Path
+import sqlite3
 import tempfile
 import unittest
 from unittest.mock import Mock
@@ -33,6 +35,19 @@ class InvestigationTests(unittest.TestCase):
             ) for i, claim in enumerate(claims, 1)},
         ))
         self.id = self.first.investigation_id
+
+    def test_legacy_question_survives_reopen_and_recheck_but_cannot_start_a_new_review(self):
+        question = "  " + "Q" * 501 + "  "
+        # Older versions stored questions verbatim, including ones outside the current input limits.
+        legacy = self.first.model_copy(update={"question": question})
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("UPDATE investigation_revisions SET snapshot=? WHERE investigation_id=?",
+                       (legacy.model_dump_json(), self.id))
+        self.assertEqual(self.store.read(self.id).question, question)
+        second = self.store.reassess(self.id, 1, self.decision, self.repo, self.verifier)
+        self.assertEqual(second.question, question)
+        with self.assertRaises(ValueError):
+            self.store.start(legacy.model_copy(update={"investigation_id": "new"}))
 
     def test_one_recheck_preserves_both_judgments_and_prior_revision(self):
         self.store.reassess(self.id, 1, self.decision, self.repo, self.verifier)

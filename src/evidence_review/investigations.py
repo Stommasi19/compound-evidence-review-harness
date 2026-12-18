@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .contracts import Claim, Question, Verdict, Verifier
+from .contracts import QUESTION, Claim, Verdict, Verifier
 from .ledger import Ledger, evaluate
 from .repository import Evidence, EvidenceRepository
 
@@ -57,7 +57,7 @@ class Revision(BaseModel):
     investigation_id: str = Field(default_factory=lambda: uuid4().hex)
     number: int = Field(default=1, ge=1)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    question: Question
+    question: str  # Historical revisions retain the exact text accepted when they were saved.
     assumptions: list[str] = Field(default_factory=list)
     dataset: Literal["public", "bindingdb"] = "public"
     dataset_revision: str
@@ -104,7 +104,8 @@ class Investigations:
     def start(self, initial: Revision) -> Revision:
         if initial.number != 1 or initial.challenge is not None:
             raise ValueError("Start with the original review.")
-        return self._append(initial)
+        question = QUESTION.validate_python(initial.question)
+        return self._append(initial.model_copy(update={"question": question}))
 
     def read(self, investigation_id: str, number: int | None = None) -> Revision:
         """Read the latest revision, or an exact revision when given a number."""
