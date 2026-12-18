@@ -103,3 +103,35 @@ class AssayTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsInstance(configured_verifier(), UnavailableVerifier)
             with patch.dict(os.environ, {"EVIDENCE_FILE": str(PLATE)}), self.assertRaises(ValueError):
                 configured_repository()
+
+    def test_matrix_and_plate_are_separate_readouts_for_one_target(self):
+        from evidence_review.diann import matrix_results
+
+        matrix = PLATE.with_name("matrix.tsv")
+        samples = PLATE.with_name("samples.csv")
+        count = build_snapshot(self.db, [read_table(PLATE), matrix_results(matrix, samples)])
+        self.assertEqual(count, 6)
+        repo = self.open()
+        rows = repo.search("Example A", "Target X")
+        self.assertEqual({r.assay_type for r in rows}, {"raw_signal", "processed_result", "protein_abundance"})
+        first, second = [r for r in rows if r.assay_type == "protein_abundance"]
+        self.assertEqual(first.measurement.value, 241.25)
+        self.assertEqual(second.measurement.replicate, "2")
+        self.assertEqual(second.measurement.origin, "synthetic")
+        self.assertNotEqual(first.measurement.manifest_sha256, first.measurement.source_sha256)
+        self.assertFalse(repo.search("Example A", "Target Y"))
+        self.assertEqual(len(repo.search("Example A", "G2;G3")), 1)
+        changed = self.db.parent / "samples.csv"
+        changed.write_text(samples.read_text().replace("example", "new condition"))
+        self.db = self.db.with_name("changed.db")
+        build_snapshot(self.db, [matrix_results(matrix, changed)])
+        self.assertIsNone(self.open().get(first.evidence_id))
+
+    def test_missing_matrix_column_is_not_an_empty_measurement(self):
+        from evidence_review.diann import matrix_results
+
+        bad = self.db.parent / "matrix.tsv"
+        bad.write_text("Protein.Group\tS1\tS2\nG1\t72\n")
+        with self.assertRaises(ValueError):
+            build_snapshot(self.db, [matrix_results(bad, PLATE.with_name("samples.csv"))])
+        self.assertFalse(self.db.exists())

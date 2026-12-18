@@ -22,6 +22,7 @@ class Measurement(BaseModel):
     unit: str
     source_file: str
     source_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    manifest_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     source_row: int = Field(ge=2)
     derived_from: tuple[str, ...] = ()
 

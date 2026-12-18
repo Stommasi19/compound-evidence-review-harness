@@ -12,13 +12,14 @@ import sqlite3
 from tempfile import TemporaryDirectory
 from threading import Lock
 
+from .diann import matrix_results
 from .measurements import Measurement
 from .repository import Evidence, pair_key, target_labels
 
 SCHEMA = """
 CREATE TABLE runs (
     run_id TEXT PRIMARY KEY, assay TEXT NOT NULL, origin TEXT NOT NULL,
-    source_file TEXT NOT NULL, source_sha256 TEXT NOT NULL
+    source_file TEXT NOT NULL, source_sha256 TEXT NOT NULL, manifest_sha256 TEXT
 );
 CREATE TABLE measurements (
     evidence_id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs,
@@ -61,14 +62,15 @@ def read_table(path: Path):
                    derived_from=parents.split("|") if parents else ())
 
 
-def _id(digest: str, run: str, result: str) -> str:
-    return "exp-" + hashlib.sha256(json.dumps([digest, run, result]).encode()).hexdigest()[:24]
+def _id(m: Measurement, result: str) -> str:
+    key = [m.source_sha256, m.manifest_sha256, m.run_id, result]
+    return "exp-" + hashlib.sha256(json.dumps(key).encode()).hexdigest()[:24]
 
 
 def _record(measurement: Measurement, compound: str, protein: str, url: str) -> Evidence:
     m = measurement
     return Evidence(
-        evidence_id=_id(m.source_sha256, m.run_id, m.result_id),
+        evidence_id=_id(m, m.result_id),
         compound=compound, protein=protein, assay_type=m.evidence_type,
         observation=f"{m.metric} {m.relation} {m.value} {m.unit} ({m.stage})",
         assay_context=(f"{m.origin} · {m.assay} · run {m.run_id} · sample {m.sample} · "
@@ -94,13 +96,13 @@ def _load(db: sqlite3.Connection, batches) -> int:
             compound, protein = fields.pop("compound"), fields.pop("protein")
             url = fields.pop("source_url", "").strip()
             m = Measurement.model_validate(fields)
-            run = (m.assay, m.origin, m.source_file, m.source_sha256)
+            run = (m.assay, m.origin, m.source_file, m.source_sha256, m.manifest_sha256)
             if m.run_id not in runs:
                 runs[m.run_id] = run
-                db.execute("INSERT INTO runs VALUES (?,?,?,?,?)", (m.run_id, *run))
+                db.execute("INSERT INTO runs VALUES (?,?,?,?,?,?)", (m.run_id, *run))
             elif runs[m.run_id] != run:
                 raise ValueError(f"Inconsistent assay, origin or file for run {m.run_id}.")
-            refs = tuple(sorted(_id(m.source_sha256, m.run_id, result) for result in m.derived_from))
+            refs = tuple(sorted(_id(m, result) for result in m.derived_from))
             row = _record(m.model_copy(update={"derived_from": refs}), compound, protein, url)
             if max(len(row.compound), len(row.protein)) > 100:
                 raise ValueError("Compound and protein must fit the 100-character review limit.")
@@ -172,7 +174,7 @@ class AssayRepository:
     def _select(self, clause: str, params: tuple) -> list[Evidence]:
         with self._lock:
             rows = self._db.execute("""
-                SELECT m.*, r.assay, r.origin, r.source_file, r.source_sha256,
+                SELECT m.*, r.assay, r.origin, r.source_file, r.source_sha256, r.manifest_sha256,
                        (SELECT group_concat(raw, '|') FROM inputs WHERE processed=m.evidence_id) AS parents
                 FROM measurements m JOIN runs r USING (run_id)
             """ + clause, params).fetchall()
@@ -205,9 +207,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="A new SQLite file")
     parser.add_argument("exports", nargs="*", type=Path, help="Tabular CSV exports")
+    parser.add_argument("--diann", action="append", nargs=2, type=Path, default=[], metavar=("MATRIX", "MANIFEST"))
     args = parser.parse_args()
     try:
-        count = build_snapshot(args.output, [read_table(path) for path in args.exports])
+        batches = [read_table(path) for path in args.exports]
+        batches.extend(matrix_results(matrix, manifest) for matrix, manifest in args.diann)
+        count = build_snapshot(args.output, batches)
     except (OSError, sqlite3.Error, csv.Error, ValueError) as exc:
         parser.exit(1, f"Import failed. {exc}\n")
     print(f"Saved {count} measurements to {args.output}")
