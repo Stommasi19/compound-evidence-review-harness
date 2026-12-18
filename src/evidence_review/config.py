@@ -1,9 +1,11 @@
 """Operator configuration. Model credentials never go through the web page."""
 
+from contextlib import contextmanager
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from .assays import AssayRepository
+from .assays import AssayRepository, build_snapshot, read_table
 from .contracts import Verifier
 from .providers import (
     LOCAL_MODEL_HOSTS,
@@ -18,10 +20,27 @@ from .repository import SqliteRepository
 
 PACKAGE = Path(__file__).parent
 PUBLIC_DATA = PACKAGE / "data" / "public.csv"
+PUBLIC_ASSAYS = PACKAGE / "data" / "bindingdb.csv"
 
 
 def public_repository() -> SqliteRepository:
     return SqliteRepository.from_csv(PUBLIC_DATA, "Curated public evidence")
+
+
+@contextmanager
+def recorder_repository(assay_demo: bool):
+    """The signed-in recorder can only open bundled sources, never an operator's private database."""
+    if not assay_demo:
+        yield public_repository()
+        return
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "public.sqlite3"
+        build_snapshot(path, [read_table(PUBLIC_ASSAYS)])
+        repository = AssayRepository(path, "BindingDB · published reference panel")
+        try:
+            yield repository
+        finally:
+            repository.close()
 
 
 def configured_repository() -> SqliteRepository | AssayRepository:

@@ -13,4 +13,4 @@ dependencies = ["fastapi>=0.115,<1", "httpx>=0.27,<1", "defusedxml>=0.7.1,<1", "
 evidence-mcp = "evidence_review.mcp_server:main"
 
 [tool.setuptools.package-data]
-evidence_review = ["data/*.csv", "web/*.html", "web/*.css", "web/*.js", "web/codex-*.json"]
+evidence_review = ["data/*.csv", "data/*.md", "web/*.html", "web/*.css", "web/*.js", "web/codex-*.json"]

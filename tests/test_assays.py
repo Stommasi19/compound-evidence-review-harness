@@ -135,3 +135,39 @@ class AssayTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             build_snapshot(self.db, [matrix_results(bad, PLATE.with_name("samples.csv"))])
         self.assertFalse(self.db.exists())
+
+    async def test_public_recorder_keeps_measurement_during_recheck(self):
+        from evidence_review.config import recorder_repository
+        from evidence_review.contracts import Verdict
+        from evidence_review.investigations import Challenge, Investigations
+        from examples.investigate import initial_revision, recheck
+
+        verifier = Mock()
+        verifier.assess.return_value = Verdict(status="supported", reason="Reported affinity.", verifier="Codex")
+        pair = {"compound": "Dasatinib", "protein": "EPHA2"}
+        calls = []
+        with patch.dict(os.environ, {"EVIDENCE_DB": "untrusted.db"}), recorder_repository(True) as repo:
+            server = create_server(repository=repo, verifier=verifier)
+            _, data = await server.call_tool("search_evidence", pair)
+            calls.append(dict(tool="search_evidence", arguments=pair, result=data))
+            row, = data["records"]
+            self.assertEqual(row["measurement"]["value"], 0.85)
+            self.assertEqual(row["measurement"]["result_id"], "50897906")
+            args = dict(**pair, statement="A binding value is reported for the domain.", claim_kind="direct_binding",
+                        evidence_ids=[row["evidence_id"]])
+            _, check = await server.call_tool("verify_claim", args)
+            calls.append(dict(tool="verify_claim", arguments=args, result=check))
+        run = dict(format="codex-mcp-v1", dataset="bindingdb", calls=calls, answer="See result.", question="Affinity?")
+        store = Investigations(self.db)
+        first = store.start(initial_revision(run, []))
+        with patch("examples.investigate.CodexVerifier", return_value=verifier):
+            recheck(store, first.investigation_id, 1, Challenge(
+                selected=["C1"], judgment="Check", reasoning="Limit to the reported construct."))
+        second = store.read(first.investigation_id)
+        self.assertEqual(second.evidence, first.evidence)
+        self.assertEqual(second.verifier_calls, 1)
+        self.assertEqual(second.dataset, "bindingdb")
+        self.assertEqual(verifier.assess.call_count, 2)
+        row["measurement"]["value"] = 8.5
+        with self.assertRaises(ValueError):
+            initial_revision(run, [])

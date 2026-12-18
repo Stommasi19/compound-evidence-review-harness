@@ -9,7 +9,7 @@ import sqlite3
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
-from evidence_review.config import public_repository
+from evidence_review.config import recorder_repository
 from evidence_review.contracts import Claim, ReviewInput, Verdict
 from evidence_review.europe_pmc import Paper, Passage
 from evidence_review.investigations import Challenge, Finding, Investigations, Revision, comparison
@@ -97,10 +97,14 @@ def initial_revision(run: dict, assumptions: list[str]) -> Revision:
     """Import the observed calls without replaying model requests or trusting a summary as evidence."""
     if run.get("format") != "codex-mcp-v1" or not run.get("calls") or not run.get("answer"):
         raise ValueError("Expected a Codex MCP transcript.")
-    repo = LiteratureRepository(public_repository())
+    with recorder_repository(run.get("dataset") == "bindingdb") as local:
+        return _import_calls(run, assumptions, LiteratureRepository(local))
+
+
+def _import_calls(run: dict, assumptions: list[str], repo: LiteratureRepository) -> Revision:
     literature = RecordedLiterature()
     initial = Revision(question=run["question"], assumptions=assumptions, dataset_revision=repo.revision,
-                       evidence={}, findings={})
+                       dataset=run.get("dataset", "public"), evidence={}, findings={})
     for call in run["calls"]:
         tool, args, result = call["tool"], call["arguments"], call["result"]
         if tool in LITERATURE_TOOLS:
@@ -211,8 +215,9 @@ def recheck(store: Investigations, investigation_id: str, base: int, challenge: 
     verifier = CodexVerifier(review_note=challenge.reasoning)
     # Recheck the saved passages, even if the live publication has changed or disappeared.
     saved = [row for row in previous.evidence.values() if row.evidence_id.startswith("lit-")]
-    repository = LiteratureRepository(public_repository(), saved)
-    current = store.reassess(investigation_id, base, challenge, repository, verifier)
+    with recorder_repository(previous.dataset == "bindingdb") as local:
+        repository = LiteratureRepository(local, saved)
+        current = store.reassess(investigation_id, base, challenge, repository, verifier)
     return comparison(previous, current)
 
 
@@ -269,7 +274,10 @@ def main():
     try:
         store = Investigations(args.db)
         if args.command == "start":
-            run = json.loads(args.recording.read_text()) if args.recording else capture(args.question, approved_queries(args))
+            if args.recording:
+                run = json.loads(args.recording.read_text())
+            else:
+                run = capture(args.question, approved_queries(args), assay_demo=args.assay_demo)
             saved = store.start(initial_revision(run, args.assume))
             print(describe(saved))
         elif args.command == "show":

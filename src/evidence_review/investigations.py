@@ -4,6 +4,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
+from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -58,6 +59,7 @@ class Revision(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     question: str
     assumptions: list[str] = Field(default_factory=list)
+    dataset: Literal["public", "bindingdb"] = "public"
     dataset_revision: str
     evidence: dict[str, Evidence]
     findings: dict[str, Finding]
@@ -130,7 +132,7 @@ class Investigations:
 
         current = Revision(
             investigation_id=investigation_id, number=base + 1, question=previous.question,
-            assumptions=previous.assumptions, dataset_revision=repository.revision,
+            assumptions=previous.assumptions, dataset=previous.dataset, dataset_revision=repository.revision,
             evidence=previous.evidence, findings=previous.findings, gaps=previous.gaps,
             challenge=challenge, literature_calls=previous.literature_calls,
         )
