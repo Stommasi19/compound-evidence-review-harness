@@ -51,7 +51,11 @@ class EvidenceRepository(Protocol):
         """Return the source record identified by the stable ID."""
 
 
-def _labels(value: str) -> set[str]:
+def pair_key(compound: str, protein: str) -> tuple[str, str]:
+    return compound.strip().casefold(), protein.strip().casefold()
+
+
+def target_labels(value: str) -> set[str]:
     # Match whole labels and explicit parenthetical aliases. A family match is
     # never inferred from a member of that family.
     labels = {value.casefold()}
@@ -76,6 +80,16 @@ class SqliteRepository:
                 PRIMARY KEY (compound, protein, id)
             );
         """)
+        # Keep explicit aliases available for passage lookups without another database read.
+        self.target_aliases: dict[tuple[str, str], set[str]] = {}
+        labels = []
+        for record in records:
+            compound = record.compound.casefold()
+            names = target_labels(record.protein)
+            for name in names:
+                labels.append((compound, name, record.evidence_id))
+                if len(names) > 1:
+                    self.target_aliases.setdefault((compound, name), set()).update(names)
         with self._db:
             self._db.executemany(
                 "INSERT INTO evidence VALUES (?, ?)",
@@ -83,10 +97,7 @@ class SqliteRepository:
             )
             self._db.executemany(
                 "INSERT INTO labels VALUES (?, ?, ?)",
-                [
-                    (record.compound.casefold(), alias, record.evidence_id)
-                    for record in records for alias in _labels(record.protein)
-                ],
+                labels,
             )
         self._db.execute("PRAGMA query_only = ON")
 
@@ -117,7 +128,7 @@ class SqliteRepository:
             rows = self._db.execute(
                 """SELECT evidence.record FROM labels JOIN evidence USING (id)
                    WHERE compound = ? AND protein = ? ORDER BY id""",
-                (compound.strip().casefold(), protein.strip().casefold()),
+                pair_key(compound, protein),
             ).fetchall()
         return [Evidence.model_validate_json(row[0]) for row in rows]
 

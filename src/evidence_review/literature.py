@@ -9,19 +9,15 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 
 from .europe_pmc import LiteratureProvider, Paper, Passage, RetrievalError
-from .repository import Evidence, EvidenceRepository
+from .repository import Evidence, EvidenceRepository, pair_key, target_labels
 
 TOOLS = ("search_literature", "get_paper", "extract_evidence")
 WINDOW = 4
 
 
-def _key(compound: str, protein: str) -> tuple[str, str]:
-    return compound.strip().casefold(), protein.strip().casefold()
-
-
 def extract(paper: Paper, passage: Passage, compound: str, protein: str) -> Evidence:
     """Associate exact labels with text. Co-occurrence alone cannot establish a claim."""
-    labels = _key(compound, protein)
+    labels = pair_key(compound, protein)
     if paper.paper_id != passage.paper_id or not all(
         0 < len(label) <= 100 and re.search(r"(?<!\w)" + re.escape(label) + r"(?!\w)", passage.text.casefold())
         for label in labels
@@ -46,10 +42,16 @@ class LiteratureRepository:
         self.extracted = {row.evidence_id: row for row in records or []}
 
     def search(self, compound: str, protein: str) -> list[Evidence]:
+        return self.local.search(compound, protein) + self.literature_for(compound, protein)
+
+    def literature_for(self, compound: str, protein: str) -> list[Evidence]:
+        compound, protein = pair_key(compound, protein)
+        aliases = getattr(self.local, "target_aliases", {}).get((compound, protein), set())
         with self.lock:
-            return self.local.search(compound, protein) + [
+            return [
                 row for row in self.extracted.values()
-                if _key(row.compound, row.protein) == _key(compound, protein)
+                if row.compound.casefold() == compound
+                and (row.protein.casefold() in aliases or protein in target_labels(row.protein))
             ]
 
     def get(self, evidence_id: str) -> Evidence | None:
@@ -77,12 +79,18 @@ def register_literature(server: FastMCP, repository: LiteratureRepository, provi
                     count, hits = provider.search(query)
                 except RetrievalError as error:
                     return {"gap": f"{error} Retry the search later.", "papers": []}
+                metadata = []
+                changed = set()
                 for hit in hits:
-                    papers.setdefault(hit.paper_id, hit)
-                searches[query] = {
-                    "matched": count, "papers": [hit.model_dump(mode="json", exclude={"abstract"}) for hit in hits],
-                    "limited": count > len(hits),
-                }
+                    pinned = papers.setdefault(hit.paper_id, hit)
+                    metadata.append(pinned.model_dump(mode="json", exclude={"abstract"}))
+                    if pinned != hit.model_copy(update={"retrieved_at": pinned.retrieved_at}):
+                        changed.add(hit.paper_id)
+                result = {"matched": count, "papers": metadata, "limited": count > len(hits)}
+                if changed:
+                    ids = ", ".join(sorted(changed))
+                    result["gap"] = f"Content changed for {ids}. The first snapshot remains pinned for this session."
+                searches[query] = result
             return searches[query]
 
     @server.tool(structured_output=True)

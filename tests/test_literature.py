@@ -1,4 +1,5 @@
 from copy import deepcopy
+from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -8,8 +9,9 @@ import httpx
 
 from evidence_review.config import public_repository
 from evidence_review.contracts import Verdict
-from evidence_review.europe_pmc import EuropePMC
+from evidence_review.europe_pmc import EuropePMC, Paper, Passage
 from evidence_review.investigations import Challenge, Investigations
+from evidence_review.literature import LiteratureRepository, extract
 from evidence_review.mcp_server import create_server
 from examples.investigate import describe, initial_revision, recheck
 
@@ -78,6 +80,51 @@ class LiteratureTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(reported["publishable"])
         self.assertEqual(reported["evidence"], [row])
         self.verifier.assess.assert_called_once()
+
+    def test_explicit_aliases_match_both_repositories_without_relaxing_extraction(self):
+        paper = Paper(paper_id="MED:123", title="Paper", open_access=False, retrieved_at=datetime.now(timezone.utc))
+        for compound, name, alias in (("M-1121", "Menin", "MEN1"), ("Afatinib", "ERK", "MAPK1/3")):
+            full = f"{name} ({alias})"
+            for label in (name, alias, full):
+                passage = Passage(paper_id=paper.paper_id, scope="abstract", section="Abstract",
+                                  text=f"{compound} and {label} were tested.", retrieved_at=paper.retrieved_at)
+                row = extract(paper, passage, compound, label)
+                repo = LiteratureRepository(self.repository, [row])
+                for query in (name, alias, full):
+                    local = self.repository.search(compound, query)
+                    self.assertEqual(len(local), 2)
+                    self.assertEqual(repo.search(compound, query), local + [row])
+                self.assertEqual(repo.search(compound, "MAPK1"), [])
+                self.assertEqual(repo.search("Unrelated", name), [])
+                other = row.model_copy(update={"compound": "Other"})
+                elsewhere = LiteratureRepository(self.repository, [other])
+                self.assertEqual(elsewhere.literature_for("other", alias), [] if label == name else [other])
+                if label == name:
+                    with self.assertRaises(ValueError):
+                        extract(paper, passage, compound, alias)
+
+    async def test_search_returns_first_snapshot_and_flags_content_changes_only(self):
+        first = Paper(paper_id="MED:123", title="First", abstract="Example and Target were tested.",
+                      open_access=False, retrieved_at=datetime(2025, 1, 1, tzinfo=timezone.utc))
+        later = first.model_copy(update={"retrieved_at": datetime(2025, 1, 2, tzinfo=timezone.utc)})
+        provider = EuropePMC()
+        provider.search = Mock(side_effect=[(1, [hit]) for hit in (
+            first, later, later.model_copy(update={"abstract": "Correction."}),
+            later.model_copy(update={"title": "Second"}),
+        )])
+        queries = ("first", "again", "abstract", "title")
+        self.server = create_server(repository=self.repository, verifier=self.verifier,
+                                    public_queries=queries, provider=provider)
+        for query in queries:
+            result = await self.call("search_literature", query=query)
+            self.assertEqual(result["papers"], [first.model_dump(mode="json", exclude={"abstract"})])
+            if query in ("abstract", "title"):
+                self.assertIn(first.paper_id, result["gap"])
+            else:
+                self.assertNotIn("gap", result)
+        passage = (await self.call("get_paper", paper_id=first.paper_id))["passages"][0]
+        self.assertEqual(passage["text"], first.abstract)
+        self.assertEqual(passage["retrieved_at"], result["papers"][0]["retrieved_at"])
 
     async def test_service_failure_is_distinct_from_no_hits(self):
         for status in (503, 200):
