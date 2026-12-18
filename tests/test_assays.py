@@ -205,3 +205,21 @@ class AssayTests(unittest.IsolatedAsyncioTestCase):
                         self.open(), drafter, UnavailableVerifier(), mode="test")
         self.assertEqual(len(report.evidence), 24)
         self.assertIn("24 of 25", report.gaps[0])
+
+    def test_long_ambiguous_group_keeps_original_identifier(self):
+        from evidence_review.diann import matrix_results
+
+        group = ";".join(f"P{i:05}" for i in range(16))
+        matrix = self.db.parent / "example.tsv"
+        matrix.write_text(f"Protein.Group\tGenes\trun\n{group}\tA;B\t5\n")
+        manifest = self.db.parent / "runs.csv"
+        manifest.write_text("run,compound,condition,replicate\nrun,C,sample,1\n")
+        rows = list(matrix_results(matrix, manifest))
+        build_snapshot(self.db, [rows])
+        label = rows[0]["protein"]
+        self.assertLessEqual(len(label), 100)
+        repo = self.open()
+        record, = repo.search("C", label)
+        self.assertEqual(record.measurement.result_id, group)
+        self.assertIn(group, record.source_locator)
+        self.assertEqual(repo.search("C", "A"), [])
