@@ -145,6 +145,10 @@ class Investigations:
             ))
             ledger.search(claim.compound, claim.protein)
             current.evidence.update(ledger.records)
+            if not ledger.records:
+                message = f"No matching records for {claim.compound} / {claim.protein}. Check the source or labels."
+                if message not in current.gaps:
+                    current.gaps.append(message)
             if key not in challenge.selected:
                 # Refresh local context without making a model call for an unselected claim.
                 before = {i: previous.evidence[i] for i in old.context_ids}
@@ -157,8 +161,7 @@ class Investigations:
             except (OSError, RuntimeError, ValueError):
                 verdict = Verdict(status="unavailable", verifier="unavailable",
                                   reason="The verifier could not complete this check.")
-            if verdict.verifier != "ledger":
-                current.verifier_calls += 1
+            current.verifier_calls += ledger.verifier_calls
             current.findings[key] = Finding(
                 claim=claim, verdict=verdict, checked_in=current.number, context_ids=list(ledger.records),
             )

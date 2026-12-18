@@ -27,6 +27,7 @@ class Ledger:
     truncated: set[str] = field(default_factory=set)
     steps: list[ReviewStep] = field(default_factory=list)
     on_step: Callable[[ReviewStep], None] | None = None
+    verifier_calls: int = 0
 
     def record(self, title: str, detail: str, evidence: list[Evidence] | None = None) -> None:
         step = ReviewStep(title=title, detail=detail, evidence=evidence or [])
@@ -103,4 +104,5 @@ def evaluate(claim: Claim, ledger: Ledger, verifier: Verifier) -> Verdict:
         )
     # Independently include every record found for the pair, including records
     # the drafting model chose to omit from the claim's own citations.
+    ledger.verifier_calls += 1
     return verifier.assess(claim, cited, matching)
