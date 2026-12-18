@@ -20,11 +20,36 @@ The recorder starts its own MCP server over stdio. No web server or separate MCP
 
 Try asking “Does the decrease in chromatin-associated Menin after M-1121 treatment establish whole-cell loss?” Choose a new filename for each run. In the web app select **Replay Codex runs → Open local transcript** and pick the JSON. Your browser reads it locally. You can also replay the two included sessions without a login.
 
-[The recorder](examples/capture_codex.py) gives a fresh, read-only Codex session access to three MCP tools for the bundled public data. Codex chooses the searches, citations and claims. The ledger checks the compound, target and evidence type. For claims that pass those rules, a separate Codex session receives the claim, citations and matching observations, including any omitted by the agent. It returns a verdict and reason. If that session fails, the verdict is unavailable.
+[The recorder](examples/capture_codex.py) gives a fresh, read-only Codex session access to the three local evidence tools and three Europe PMC tools. Add `--local-only` to disable Europe PMC. Codex still receives the public question and evidence. Codex chooses the searches, citations and claims. The ledger checks the compound, target and evidence type. For claims that pass those rules, a separate Codex session receives the claim, citations and matching observations, including any omitted by the agent. It returns a verdict and reason. If that session fails, the verdict is unavailable.
 
 This uses your Codex allowance for the agent and each model check. The question and retrieved public evidence go to Codex. Keep private data out of the prompt. The recorder ignores custom datasets and provider settings, uses no API key and leaves your global MCP configuration unchanged.
 
 The two sessions share a model provider and can make the same mistake. The instructions include evidence rules. A supported verdict applies to a specific statement in context. The final summary is written by the agent. New runs may differ.
+
+## Look up a paper outside the local dataset
+
+The recorder and `investigate start --question` ask Codex to search Europe PMC for relevant information even if the local evidence agrees. By default they allow exact queries for the bundled public compound and target pairs. For another topic, use `--public-query` to replace those defaults with one or more approved queries. Repeat the flag for each query.
+
+```sh
+python examples/capture_codex.py \
+  'What does PMID 41237375 report about Dasatinib and EPHA2? Check its characterization of Dasatinib as a reported observation, and separately whether the cited passage alone establishes direct binding.' \
+  --public-query 'EXT_ID:41237375 AND SRC:MED' --output .review/paper.json
+python -m examples.investigate start --recording .review/paper.json
+```
+
+In a live Codex run, the local lookup returned zero rows. Europe PMC found [PMID 41237375](https://europepmc.org/article/MED/41237375). Both full-text attempts timed out. Across seven MCP calls, Codex retrieved and cited the abstract, the verifier supported a claim about what the abstract reported, and the ledger found insufficient evidence for direct binding. Open the recording in **Replay Codex runs** to compare the agent's answer with each checked claim. Results can change with availability and model behavior.
+
+1. `search_literature` returns up to five hits with publication identifiers and a total count. A search hit alone cannot be cited. Narrow the query to explore other results.
+2. `get_paper` opens a hit and returns four passages per page. Pass `next_offset` as `offset` for another page. For open articles with a PMCID the connector requests body paragraphs, retries a timeout once and falls back to the abstract when possible. It flags missing text. Figures, tables and supplements may need separate review.
+3. `extract_evidence` accepts a returned passage ID and exact compound and target labels present in that passage. It copies the text with markup removed and whitespace normalized. The agent cannot supply a quote. `get_source` shows the citation. `verify_claim` evaluates extracted records alongside local records for the same pair. An abstract can support what it explicitly reports. A passage alone cannot clear the ledger's direct-binding requirement.
+
+The scientist can inspect all returned hits and passages, even ones the agent omitted. Only extracted passages enter the verifier's context. A recheck uses the saved passages without another Europe PMC lookup. Import checks the chain from search to passage to citation, including the passage digest. A consistent recording is still unauthenticated. Only import files you trust.
+
+### Control what leaves the machine
+
+The standalone `evidence-mcp` server keeps literature disabled by default. Start it with `evidence-mcp --public-query 'Dasatinib AND EPHA2'` to enable the same three literature tools for an existing client. Supply the exact query to the agent. The web review form continues to use its configured dataset.
+
+For internal work, have the scientist approve public search terms before enabling them. Never put private identifiers in the flag. Only approved queries and returned PMC identifiers are used to contact Europe PMC. The server rejects other terms before sending a request. This restriction applies to the literature connector. Your agent client and configured verifier have separate data access. The Codex recorder is for public questions only.
 
 ## Challenge one finding
 

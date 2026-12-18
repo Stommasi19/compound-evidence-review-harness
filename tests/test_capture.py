@@ -1,3 +1,4 @@
+import argparse
 import io
 import json
 import os
@@ -9,10 +10,18 @@ from evidence_review.config import PACKAGE, public_repository
 from evidence_review.mcp_server import create_server
 from evidence_review.providers import UnavailableVerifier
 from evidence_review.contracts import Claim
-from examples.capture_codex import CodexVerifier, agent_instructions, capture, codex_env, collect
+from examples.capture_codex import CodexVerifier, agent_instructions, approved_queries, capture, codex_env, collect, literature_options
 
 
 class CaptureTests(unittest.TestCase):
+    def test_only_public_catalog_or_operator_queries_are_approved(self):
+        parser = argparse.ArgumentParser()
+        literature_options(parser)
+        with patch.dict(os.environ, {"EVIDENCE_FILE": "/private"}):
+            self.assertIn('"Dasatinib" AND "ERK"', approved_queries(parser.parse_args([])))
+            self.assertEqual(approved_queries(parser.parse_args(["--local-only"])), ())
+            self.assertEqual(approved_queries(parser.parse_args(["--public-query", "ERK"])), ("ERK",))
+
     def test_login_is_passed_without_provider_settings(self):
         with patch.dict(os.environ, {"CODEX_HOME": "/test", "OPENAI_API_KEY": "test",
                                     "EVIDENCE_FILE": "/private", "REVIEW_MODEL": "other"}, clear=True):

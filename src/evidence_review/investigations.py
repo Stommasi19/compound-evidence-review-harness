@@ -61,6 +61,7 @@ class Revision(BaseModel):
     dataset_revision: str
     evidence: dict[str, Evidence]
     findings: dict[str, Finding]
+    literature_calls: list[dict] = Field(default_factory=list)
     gaps: list[str] = Field(default_factory=list)
     challenge: Challenge | None = None
     verifier_calls: int = 0
@@ -131,7 +132,7 @@ class Investigations:
             investigation_id=investigation_id, number=base + 1, question=previous.question,
             assumptions=previous.assumptions, dataset_revision=repository.revision,
             evidence=previous.evidence, findings=previous.findings, gaps=previous.gaps,
-            challenge=challenge,
+            challenge=challenge, literature_calls=previous.literature_calls,
         )
         for key, old in previous.findings.items():
             claim = old.claim

@@ -1,17 +1,21 @@
 """Read-only MCP entry point. The calling agent supplies its own model."""
 
+import argparse
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
 from .config import configured_repository, configured_verifier
 from .contracts import Claim, ReviewInput, Verifier
+from .europe_pmc import EuropePMC, LiteratureProvider
 from .ledger import Ledger, evaluate
+from .literature import LiteratureRepository, register_literature
 from .repository import EvidenceRepository
 
 
 def create_server(
     *, repository: EvidenceRepository | None = None, verifier: Verifier | None = None,
+    public_queries: tuple[str, ...] = (), provider: LiteratureProvider | None = None,
 ) -> FastMCP:
     """Use explicit dependencies for isolated clients, or the operator's configuration."""
     if repository is None:
@@ -19,6 +23,10 @@ def create_server(
     if verifier is None:
         verifier = configured_verifier()
     server = FastMCP("compound-evidence-review")
+
+    if public_queries:
+        repository = LiteratureRepository(repository)
+        register_literature(server, repository, provider or EuropePMC(), public_queries)
 
     @server.tool(structured_output=True)
     def search_evidence(compound: str, protein: str) -> dict[str, Any]:
@@ -55,7 +63,10 @@ def create_server(
 
 
 def main() -> None:
-    create_server().run(transport="stdio")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--public-query", action="append", default=[], help="Exact approved Europe PMC query")
+    args = parser.parse_args()
+    create_server(public_queries=tuple(args.public_query)).run(transport="stdio")
 
 
 if __name__ == "__main__":
