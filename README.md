@@ -1,12 +1,60 @@
 # Compound Evidence Review
 
-**Does Dasatinib bind ERK?** A Codex agent searched two targets, opened three source records and submitted four claims for review. The verifier withheld direct ERK binding and supported a narrower statement. The Kinobeads assay detected no interaction under the tested conditions.
+An MCP server for checking scientific claims against assay results and papers. An agent searches the evidence, opens the sources and submits each claim with its citations. A scientist can inspect the verdicts and challenge individual findings.
 
-![Terminal replay from the question through nine MCP calls and the final answer](docs/codex-review.gif)
+**Can a crystal structure for one compound confirm where another binds?** [PDB 9BIG](https://www.rcsb.org/structure/9BIG) shows AK-1690 bound to STAT6. The ledger catches the compound mismatch when the agent cites it for Pfizer’s patent series. [Ptarmigan-1, Figure 6](https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6) supports a narrower claim about the **predicted** binding site.
 
-[Inspect the nine calls](src/evidence_review/web/codex-dasatinib.json) · [Compare the STAT6 run](src/evidence_review/web/codex-stat6.json) · [Read the evidence](src/evidence_review/data/public.csv)
+![STAT6 review from question to verdict. The ledger withholds the binding claim and the verifier supports the narrower SH2 prediction.](docs/stat6-trace.gif)
 
-The GIF replays terminal output from a real Codex CLI run with adjusted timing and highlighting. The transcripts include the question, agent and verifier instructions, MCP arguments, structured results and final answer. They omit unrelated CLI events and login details.
+[Inspect all 10 MCP calls](src/evidence_review/web/codex-stat6.json) · [Read the source records](src/evidence_review/data/public.csv) · [Review the KM12 measurements](#km12-case-study)
+
+The animation summarizes a recorded Codex session. It groups related calls and preserves the original question, two main claims and final answer. **You can replay it or connect Claude Code without installing Codex.** [Run locally](#run-locally) · [Connect an agent](#use-an-existing-agent)
+
+## Run locally
+
+From the repository root, install with Python 3.11 or newer.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+```
+
+**Replay without credentials.** Run the following command and open [STAT6](http://127.0.0.1:8000/agent.html#stat6), [Dasatinib](http://127.0.0.1:8000/agent.html#dasatinib) or [KM12](http://127.0.0.1:8000/agent.html#km12). Step through the recorded searches, source records, verdicts and answer. Replays make no model calls.
+
+```sh
+uvicorn evidence_review.app:app --host 127.0.0.1 --port 8000
+```
+
+## Use an existing agent
+
+**Claude Code** can launch the installed server directly. Skip the web server for this path. From the repository root, run these commands and look for `Connected`.
+
+```sh
+claude mcp add --transport stdio compound-evidence -- "$PWD/.venv/bin/evidence-mcp"
+claude mcp get compound-evidence
+```
+
+Start Claude Code in this directory and try the question from the GIF.
+
+> Use compound-evidence to search for AK-1690 and Pfizer patent series separately against STAT6. Open the sources. Does the AK-1690 crystal structure confirm where the Pfizer patent series binds STAT6? Check that claim as direct_binding with both the structure and the Pfizer prediction as citations. Check the narrower SH2 prediction separately as reported_prediction. Show the source links and each tool verdict.
+
+The server exposes `search_evidence`, `get_source` and `verify_claim` over stdio. Other MCP clients can launch the same executable. See [Claude Code MCP setup](https://code.claude.com/docs/en/mcp).
+
+| What you want to do | What you need |
+| --- | --- |
+| Search, open sources and run citation checks | Your MCP client. The ledger can withhold the Pfizer claim because the structure belongs to AK-1690. |
+| Get a separate model verdict for a claim that passes the ledger | [Configure a verifier](#configure-live-mode) in the server environment. Claude Code’s login stays with the client. Without a verifier, these checks return `unavailable`. |
+| Record a new session with the bundled recorder or reassess an investigation | A signed-in Codex CLI. This requirement applies to those example workflows. |
+
+<details>
+<summary>Connect Codex instead</summary>
+
+```sh
+codex mcp add compound-evidence -- "$PWD/.venv/bin/evidence-mcp"
+```
+
+</details>
 
 ## KM12 case study
 
@@ -55,9 +103,9 @@ cmp .review/rebuilt.csv src/evidence_review/data/km12.csv
 
 </details>
 
-## Try a different question
+## Record a different question with Codex
 
-After [local setup](#run-locally), run this in a second terminal with the virtual environment activated and Codex signed in through ChatGPT. Tested with Codex CLI 0.178.0.
+After [local setup](#run-locally), run this with the virtual environment activated and Codex signed in through ChatGPT. Tested with Codex CLI 0.178.0.
 
 ```sh
 python examples/capture_codex.py --output .review/my-run.json
@@ -183,7 +231,11 @@ Use **public data only**. The demo stores snapshots in `.review/investigations.s
 
 ## Scripted walkthrough
 
+After [local setup](#run-locally), open [the review page](http://127.0.0.1:8000/) and select **Replay steps**. Expand **Review process** to inspect the trace. To build the static example, run `python -m evidence_review.demo --output dist` and serve `dist/` from a static web host.
+
 The [17-step STAT6 walkthrough](docs/stat6-review.gif) shows the same evidence checks with a fixed draft and scripted model verdicts. The SQLite lookups and ledger rules run locally. [Reproduce the binding decision over MCP](examples/verify_stat6.py) without a model.
+
+For a recorded agent session, [watch the Dasatinib terminal replay](docs/codex-review.gif) or [inspect its nine calls](src/evidence_review/web/codex-dasatinib.json). The verifier withheld direct ERK binding and supported the narrower observation that Kinobeads detected no interaction under the tested conditions.
 
 ## Questions from the papers
 
@@ -193,26 +245,9 @@ The [17-step STAT6 walkthrough](docs/stat6-review.gif) shows the same evidence c
 
 These examples use manually curated public findings. No Talus systems or private data are accessed. With a model configured, selecting a paper fills the form. **Run review** submits that question against the configured dataset.
 
-## Run locally
+## Check citations without a model
 
-Requires Python 3.11 or newer.
-
-```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
-uvicorn evidence_review.app:app --host 127.0.0.1 --port 8000
-```
-
-Open http://127.0.0.1:8000 and select **Replay steps** to move through the review at your own pace. Expand **Review process** to inspect the full trace.
-
-To build the keyless static example, run `python -m evidence_review.demo --output dist` and serve `dist/` from an ordinary static web host.
-
-### Reproduce the last decision over MCP
-
-After installation, run `python examples/verify_stat6.py`. This starts a separate MCP server over stdio, searches the public records, resolves both citations and submits the direct-binding claim. No browser, running web service or model key is required.
-
-The Web UI calls the harness directly. The MCP client calls the same evidence gate through `verify_claim`. For this example, both paths return the same decision.
+After installation, run `python examples/verify_stat6.py`. The script starts a local MCP server, retrieves two Pfizer records and submits a direct-binding claim. Both citations match the compound, but neither reports direct binding. The ledger returns `insufficient`. In the GIF the agent pairs the Pfizer prediction with the AK-1690 structure. That compound mismatch triggers `withheld`.
 
 ```json
 {
@@ -222,17 +257,6 @@ The Web UI calls the harness directly. The MCP client calls the same evidence ga
   "reason": "The citations lack direct binding evidence for this compound and target."
 }
 ```
-
-## Use an existing agent
-
-Run `evidence-mcp` as a local stdio server. It provides `search_evidence`, `get_source`, and `verify_claim`. The calling client manages its model connection. For example, when started from this repo:
-
-```sh
-codex mcp add compound-evidence -- "$PWD/.venv/bin/evidence-mcp"
-claude mcp add --transport stdio compound-evidence -- "$PWD/.venv/bin/evidence-mcp"
-```
-
-Try asking the agent to compare `AK-1690` and `Pfizer patent series` for `STAT6` using `search_evidence`. Ask it to retrieve the sources with `get_source`, separate predictions from structural findings and call `verify_claim` with the exact proposed statement, type, and source IDs. Use `reported_prediction` for a model prediction and `direct_binding` for a binding claim. A client receives the verdict and decides how to use it. The web review itself only marks a conclusion supported if it cleared the gate.
 
 ## Configure live mode
 
