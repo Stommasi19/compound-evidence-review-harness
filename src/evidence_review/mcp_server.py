@@ -29,14 +29,16 @@ def create_server(
         register_literature(server, repository, provider or EuropePMC(), public_queries)
 
     @server.tool(structured_output=True)
-    def search_evidence(compound: str, protein: str) -> dict[str, Any]:
-        """Find observations and predictions for a compound and protein in the configured dataset."""
+    def search_evidence(compound: str, protein: str, offset: int = 0) -> dict[str, Any]:
+        """Find observations and predictions. Use next_offset to inspect more results for this pair."""
+        if offset < 0:
+            return {"error": "Choose a nonnegative offset."}
         ledger = Ledger(repository, ReviewInput(compounds=[compound], protein=protein, question="Find evidence."))
-        return {"dataset": repository.name, "revision": repository.revision, **ledger.search(compound, protein)}
+        return {"dataset": repository.name, "revision": repository.revision, **ledger.search(compound, protein, offset=offset)}
 
     @server.tool(structured_output=True)
     def get_source(evidence_id: str) -> dict[str, Any]:
-        """Retrieve an evidence record, including its assay context and source link."""
+        """Retrieve a source. For processed measurements, follow measurement.derived_from IDs to raw readings."""
         record = repository.get(evidence_id)
         return {"record": record.model_dump()} if record else {"error": "Unknown evidence ID."}
 

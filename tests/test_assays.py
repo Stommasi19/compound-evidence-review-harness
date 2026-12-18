@@ -171,3 +171,21 @@ class AssayTests(unittest.IsolatedAsyncioTestCase):
         row["measurement"]["value"] = 8.5
         with self.assertRaises(ValueError):
             initial_revision(run, [])
+
+    async def test_all_raw_replicates_are_inspectable_across_pages(self):
+        rows = [dict(self.rows[0], result_id=f"row-{i:02d}", replicate=str(i), value=str(i)) for i in range(30)]
+        build_snapshot(self.db, [rows])
+        server = create_server(repository=self.open(), verifier=UnavailableVerifier())
+        pair = {"compound": "Example A", "protein": "Target X"}
+        _, first = await server.call_tool("search_evidence", pair)
+        _, last = await server.call_tool("search_evidence", dict(**pair, offset=first["next_offset"]))
+        self.assertEqual(first["matched"], 30)
+        self.assertNotIn("next_offset", last)
+        combined = first["records"] + last["records"]
+        self.assertEqual([row["measurement"]["value"] for row in combined], list(range(30)))
+        _, check = await server.call_tool("verify_claim", {
+            **pair, "statement": "Example", "claim_kind": "reported_assay_observation",
+            "evidence_ids": [combined[0]["evidence_id"]],
+        })
+        self.assertEqual(check["status"], "insufficient")
+        self.assertEqual(check["verifier"], "ledger")
