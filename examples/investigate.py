@@ -10,32 +10,88 @@ from mcp.types import ToolAnnotations
 
 from evidence_review.config import public_repository
 from evidence_review.contracts import Claim, Verdict
+from evidence_review.europe_pmc import Paper, Passage
 from evidence_review.investigations import Challenge, Finding, Investigations, Revision, comparison
+from evidence_review.literature import TOOLS as LITERATURE_TOOLS, LiteratureRepository, extract
 from evidence_review.repository import Evidence
-from examples.capture_codex import CodexVerifier, capture
+from examples.capture_codex import CodexVerifier, approved_queries, capture, literature_options
+
+
+class RecordedLiterature:
+    """Reconstruct citations in call order without trusting a supplied quote or fetching it again."""
+
+    def __init__(self):
+        self.papers: dict[str, Paper] = {}
+        self.passages: dict[str, Passage] = {}
+        self.totals: dict[str, int] = {}
+
+    def replay(self, call: dict, gaps: list[str]) -> Evidence | None:
+        tool, args, result = call["tool"], call["arguments"], call["result"]
+        if tool == "search_literature":
+            if result.get("gap"):
+                gaps.append(result["gap"])
+            elif not result["papers"]:
+                gaps.append(f"No papers for {args['query']}. Ask the scientist for another public query.")
+            elif result["limited"]:
+                gaps.append(f"Only {len(result['papers'])} of {result['matched']} hits shown. Narrow the query.")
+            for item in result["papers"]:
+                paper = Paper.model_validate(item)
+                self.papers.setdefault(paper.paper_id, paper)
+            return None
+        if tool == "get_paper":
+            paper_id = args["paper_id"]
+            if paper_id not in self.papers or result["paper_id"] != paper_id:
+                raise ValueError("Paper was not returned by the recorded search.")
+            self.totals[paper_id] = result["total_passages"]
+            if result.get("gap") and f"{paper_id} · {result['gap']}" not in gaps:
+                gaps.append(f"{paper_id} · {result['gap']}")
+            for item in result["passages"]:
+                passage = Passage.model_validate(item)
+                if passage.paper_id != paper_id or passage.passage_id != item["passage_id"]:
+                    raise ValueError("Passage differs from its recorded location or text.")
+                self.passages[passage.passage_id] = passage
+            return None
+        if tool == "extract_evidence":
+            passage = self.passages.get(args["passage_id"])
+            if not passage or result["passage_id"] != passage.passage_id:
+                raise ValueError("Open the recorded passage before citing it.")
+            row = extract(self.papers[passage.paper_id], passage, args["compound"], args["protein"])
+            if row.evidence_id != result["record"]["evidence_id"]:
+                raise ValueError("Citation differs from the recorded passage.")
+            return row
+        raise ValueError("Unexpected literature tool.")
 
 
 def initial_revision(run: dict, assumptions: list[str]) -> Revision:
     """Import the observed calls without replaying model requests or trusting a summary as evidence."""
     if run.get("format") != "codex-mcp-v1" or not run.get("calls") or not run.get("answer"):
         raise ValueError("Expected a Codex MCP transcript.")
-    repo = public_repository()
+    repo = LiteratureRepository(public_repository())
+    literature = RecordedLiterature()
     initial = Revision(question=run["question"], assumptions=assumptions, dataset_revision=repo.revision,
                        evidence={}, findings={})
     for call in run["calls"]:
         tool, args, result = call["tool"], call["arguments"], call["result"]
+        if tool in LITERATURE_TOOLS:
+            initial.literature_calls.append(call)
         if result.get("error"):
             initial.gaps.append(f"{tool} failed. Check the arguments and retry the lookup.")
             continue
         if result.get("revision", repo.revision) != repo.revision:
             raise ValueError("This recording uses a different dataset revision.")
-        if tool == "get_source":
+        if tool in LITERATURE_TOOLS:
+            row = literature.replay(call, initial.gaps)
+            if row is None:
+                continue
+            repo.extracted.setdefault(row.evidence_id, row)
+            rows = [result["record"]]
+        elif tool == "get_source":
             rows = [result["record"]]
         elif tool == "search_evidence":
             rows = result["records"]
             pair = f"{args['compound']} / {args['protein']}"
             if not rows:
-                initial.gaps.append(f"No records for {pair}. Check the names or provide a source.")
+                initial.gaps.append(f"No records for {pair} at lookup time. Check the names or provide a source.")
             elif result["matched"] > len(rows):
                 initial.gaps.append(f"Incomplete retrieval for {pair}. Review the remaining records.")
         elif tool == "verify_claim":
@@ -45,6 +101,8 @@ def initial_revision(run: dict, assumptions: list[str]) -> Revision:
             verdict = Verdict.model_validate(result)
             if verdict.verifier not in {"ledger", "Codex"} or result["publishable"] != verdict.publishable:
                 raise ValueError("Inconsistent recorded verdict.")
+            if verdict.publishable and not set(claim.evidence_ids) <= {row["evidence_id"] for row in rows}:
+                raise ValueError("Supported claim lacks its recorded citations.")
             if verdict.verifier == "Codex":
                 initial.verifier_calls += 1
             initial.findings[f"C{len(initial.findings) + 1}"] = Finding(
@@ -57,6 +115,15 @@ def initial_revision(run: dict, assumptions: list[str]) -> Revision:
             if repo.get(record.evidence_id) != record:
                 raise ValueError("Evidence differs from the public dataset.")
             initial.evidence[record.evidence_id] = record
+    for paper_id, total in literature.totals.items():
+        seen = sum(p.paper_id == paper_id for p in literature.passages.values())
+        if seen < total:
+            initial.gaps.append(f"{paper_id} · Read {seen} of {total} passages. Inspect the remaining passages.")
+    for finding in initial.findings.values():
+        claim = finding.claim
+        if any(r.evidence_id in repo.extracted and r.evidence_id not in finding.context_ids
+               for r in repo.search(claim.compound, claim.protein)):
+            finding.pending = True
     if not initial.findings:
         initial.gaps.append("No claims assessed. Clarify the question or supply more evidence.")
     return initial
@@ -84,6 +151,19 @@ def describe(revision: Revision) -> str:
     for row in revision.evidence.values():
         lines.extend([f"\n{row.evidence_id} · {row.compound} / {row.protein} · {row.assay_context}",
                       row.observation, f"{row.source_locator} · {row.source_url}"])
+    for call in revision.literature_calls:
+        result = call["result"]
+        if result.get("error"):
+            continue
+        if call["tool"] == "search_literature":
+            lines.append(f"\nEurope PMC · {call['arguments']['query']}")
+            for item in result["papers"]:
+                paper = Paper.model_validate(item)
+                lines.append(f"{paper.title} · {paper.url} · {paper.doi or 'No DOI'} · {paper.retrieved_at}")
+        elif call["tool"] == "get_paper":
+            for item in result["passages"]:
+                lines.append(f"{item['paper_id']} · {item['scope']} · {item['section']} · {item['passage_id']} "
+                             f"· {item['retrieved_at']}\n{item['text']}")
     # One original Codex run per transcript. Reassessment never starts another drafting session.
     agent_runs = 1 if revision.number == 1 else 0
     lines.append(f"\nRevision {revision.number} · agent runs {agent_runs} · verifier calls {revision.verifier_calls}")
@@ -93,7 +173,10 @@ def describe(revision: Revision) -> str:
 def recheck(store: Investigations, investigation_id: str, base: int, challenge: Challenge) -> str:
     previous = store.read(investigation_id, base)
     verifier = CodexVerifier(review_note=challenge.reasoning)
-    current = store.reassess(investigation_id, base, challenge, public_repository(), verifier)
+    # Recheck the saved passages, even if the live publication has changed or disappeared.
+    saved = [row for row in previous.evidence.values() if row.evidence_id.startswith("lit-")]
+    repository = LiteratureRepository(public_repository(), saved)
+    current = store.reassess(investigation_id, base, challenge, repository, verifier)
     return comparison(previous, current)
 
 
@@ -130,6 +213,7 @@ def main():
     source = start.add_mutually_exclusive_group(required=True)
     source.add_argument("--question")
     source.add_argument("--recording", type=Path)
+    literature_options(start)
     start.add_argument("--assume", action="append", default=[])
     show = commands.add_parser("show")
     show.add_argument("--revision", type=int)
@@ -149,7 +233,7 @@ def main():
     try:
         store = Investigations(args.db)
         if args.command == "start":
-            run = json.loads(args.recording.read_text()) if args.recording else capture(args.question)
+            run = json.loads(args.recording.read_text()) if args.recording else capture(args.question, approved_queries(args))
             saved = store.start(initial_revision(run, args.assume))
             print(describe(saved))
         elif args.command == "show":

@@ -1,12 +1,17 @@
+from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import httpx
 
 from evidence_review.config import public_repository
 from evidence_review.contracts import Verdict
 from evidence_review.europe_pmc import EuropePMC
+from evidence_review.investigations import Challenge, Investigations
 from evidence_review.mcp_server import create_server
+from examples.investigate import describe, initial_revision, recheck
 
 QUERY = "Example AND Target"
 PAIR = {"compound": "Example", "protein": "Target"}
@@ -84,3 +89,43 @@ class LiteratureTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result["papers"], [])
             self.assertEqual("gap" in result, status == 503)
             self.assertIn("records", await self.call("search_evidence", **PAIR))
+
+    async def test_saved_paper_survives_recheck_and_rejects_edited_recordings(self):
+        passages = (await self.open_paper())["passages"]
+        first = await self.call("extract_evidence", passage_id=passages[0]["passage_id"], **PAIR)
+        await self.call("verify_claim", claim_kind="reported_assay_observation", **PAIR,
+                        statement="Example and Target were compared.", evidence_ids=[first["record"]["evidence_id"]])
+        # A later extraction must not silently appear in the original verifier's context.
+        await self.call("extract_evidence", passage_id=passages[1]["passage_id"], **PAIR)
+        run = {"format": "codex-mcp-v1", "question": "What was compared?", "calls": self.calls, "answer": "See C1."}
+        revision = initial_revision(run, [])
+        self.assertTrue(revision.findings["C1"].pending)
+        self.assertIn(passages[2]["passage_id"], describe(revision))
+        self.assertIn("4 of 5 passages", describe(revision))
+        with TemporaryDirectory() as tmp, patch("examples.investigate.CodexVerifier", return_value=self.verifier):
+            path = Path(tmp) / "evidence.db"
+            store = Investigations(path)
+            store.start(revision)
+            decision = Challenge(selected=["C1"], judgment="Revisit", reasoning="Consider both passages.")
+            recheck(store, revision.investigation_id, 1, decision)
+            saved = Investigations(path).read(revision.investigation_id)
+            self.assertFalse(saved.findings["C1"].pending)
+            self.assertEqual(len(saved.findings["C1"].context_ids), 2)
+            self.assertEqual(saved.literature_calls, revision.literature_calls)
+            self.assertEqual(saved.evidence, revision.evidence)
+            self.assertEqual(len(self.requests), 1)
+        for field in ("text", "paper_id", "passage_id"):
+            edited = deepcopy(run)
+            edited["calls"][1]["result"]["passages"][0][field] = "changed"
+            with self.assertRaises(ValueError):
+                initial_revision(edited, [])
+        for field in ("observation", "assay_type", "source_locator", "evidence_id"):
+            edited = deepcopy(run)
+            edited["calls"][2]["result"]["record"][field] = "changed"
+            with self.assertRaises(ValueError):
+                initial_revision(edited, [])
+        for index in (0, 1, 2):
+            edited = deepcopy(run)
+            del edited["calls"][index]
+            with self.assertRaises(ValueError):
+                initial_revision(edited, [])
