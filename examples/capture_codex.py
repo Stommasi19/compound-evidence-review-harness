@@ -47,8 +47,9 @@ def codex_env():
 class CodexVerifier:
     """A separate, tool-free session sees the claim and evidence, never the agent chat."""
 
-    def __init__(self, *, review_note: str | None = None):
+    def __init__(self, *, review_note: str | None = None, model: str | None = None):
         self.review_note = review_note
+        self.model = model
 
     def assess(self, claim: Claim, cited: list[Evidence], context: list[Evidence]) -> Verdict:
         data = {
@@ -64,8 +65,9 @@ class CodexVerifier:
             with TemporaryDirectory() as work:
                 schema = Path(work) / "assessment.json"
                 schema.write_text(json.dumps(ModelAssessment.model_json_schema()))
+                options = ["--model", self.model] if self.model else []
                 result = subprocess.run(
-                    [*CLI, "--output-schema", str(schema), "-"], cwd=work, env=codex_env(),
+                    [*CLI, *options, "--output-schema", str(schema), "-"], cwd=work, env=codex_env(),
                     input=instructions + "\n\n" + json.dumps(data), text=True, capture_output=True,
                     timeout=90, check=True,
                 )
@@ -143,8 +145,11 @@ def agent_instructions(queries: tuple[str, ...] = (), dataset: str = "public") -
     return instructions
 
 
-def capture(question: str, queries: tuple[str, ...] = (), *, dataset: str = "public") -> dict:
-    instructions = agent_instructions(queries, dataset)
+def capture(question: str, queries: tuple[str, ...] = (), *, dataset: str = "public",
+            instructions: str | None = None, model: str | None = None, require_tools: bool = True) -> dict:
+    """Record a fresh session. Evaluations supply their own prompt and count unused tools."""
+    if instructions is None:
+        instructions = agent_instructions(queries, dataset)
     tools = TOOLS + LITERATURE_TOOLS if queries else TOOLS
     config = {
         "command": sys.executable,
@@ -154,6 +159,9 @@ def capture(question: str, queries: tuple[str, ...] = (), *, dataset: str = "pub
     if dataset != "public":
         config["args"].append({"bindingdb": "--assay-demo", "km12": "--km12"}[dataset])
     options = []
+    if model:
+        options.extend(["--model", model])
+        config["args"].extend(["--model", model])
     for key, value in config.items():
         options.extend(["-c", f"mcp_servers.compound_evidence.{key}={json.dumps(value)}"])
     with TemporaryDirectory() as work:
@@ -164,7 +172,8 @@ def capture(question: str, queries: tuple[str, ...] = (), *, dataset: str = "pub
             process.stdin.write(instructions + "\n\n" + question)
             process.stdin.close()
             try:
-                transcript = collect(question, (json.loads(line) for line in process.stdout), instructions, tools)
+                transcript = collect(question, (json.loads(line) for line in process.stdout), instructions,
+                                     tools, require_tools=require_tools)
             finally:
                 # A parser error must not close the CLI's pipe while it is writing the final events.
                 for _ in process.stdout:
@@ -173,10 +182,12 @@ def capture(question: str, queries: tuple[str, ...] = (), *, dataset: str = "pub
                 raise RuntimeError("Codex failed. Check your ChatGPT login and CLI version.")
     if dataset != "public":
         transcript["dataset"] = dataset
+    if model:
+        transcript["model"] = model
     return transcript
 
 
-def collect(question, events, instructions=INSTRUCTIONS, tools=TOOLS):
+def collect(question, events, instructions=INSTRUCTIONS, tools=TOOLS, *, require_tools=True):
     """Record calls in order, including failed attempts that Codex can correct."""
     calls = []
     answer = None
@@ -218,7 +229,7 @@ def collect(question, events, instructions=INSTRUCTIONS, tools=TOOLS):
             print(fill(f"{label}   {result['reason']}", 86, initial_indent="  ", subsequent_indent="    "), flush=True)
         else:
             print(f"{tool:16} {' / '.join(map(str, args.values()))}", flush=True)
-    if not completed or not answer or not successful:
+    if not completed or not answer or (require_tools and not successful):
         detail = answer if completed and answer and not calls else "Check Codex login and MCP tool access."
         raise RuntimeError(f"No complete MCP session. {detail}")
     return {
@@ -232,12 +243,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("question", nargs="?")
     parser.add_argument("--output", type=Path, default=Path(".review/codex.json"))
+    parser.add_argument("--model", help="Use the same Codex model for the agent and verifier")
     parser.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)
     literature_options(parser)
     args = parser.parse_args()
     if args.serve:
         with recorder_repository(args.dataset) as repo:
-            create_server(repository=repo, verifier=CodexVerifier(),
+            create_server(repository=repo, verifier=CodexVerifier(model=args.model),
                           public_queries=tuple(args.public_query or ())).run(transport="stdio")
         return
     if args.output.exists():
@@ -248,7 +260,7 @@ def main():
         parser.error("Enter a public-data question of 1–500 characters.")
     print("Codex · public evidence · MCP", flush=True)
     try:
-        transcript = capture(question, approved_queries(args), dataset=args.dataset)
+        transcript = capture(question, approved_queries(args), dataset=args.dataset, model=args.model)
     except (RuntimeError, OSError, ValueError) as exc:
         parser.exit(1, f"Capture failed. {exc}\n")
     args.output.parent.mkdir(exist_ok=True, parents=True)

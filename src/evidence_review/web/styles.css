@@ -97,6 +97,10 @@ button:disabled { opacity: .65; cursor: progress; }
 #runs a[aria-current], #timeline button[aria-current] { background: var(--green); color: white; }
 #open { margin-left: auto; }
 .recording h1 { max-width: 34ch; font-size: clamp(2rem, 4vw, 3rem); }
+.recording-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+#metadata { margin-right: auto; }
+.recording-summary button { font-size: .88rem; padding: 7px 11px; }
+#held { background: transparent; color: var(--amber); border-color: var(--amber); }
 .player { display: grid; grid-template-columns: 235px minmax(0, 1fr); gap: 24px; margin-block: 24px; }
 #timeline { display: grid; align-content: start; gap: 3px; }
 #timeline button { background: transparent; text-align: left; border-color: transparent; color: var(--ink); font: .9rem/1.4 ui-monospace, monospace; padding: 8px; }
