@@ -26,6 +26,44 @@ This uses your Codex allowance for the agent and each model check. The question 
 
 The two sessions share a model provider and can make the same mistake. The instructions include evidence rules. A supported verdict applies to a specific statement in context. The final summary is written by the agent. New runs may differ.
 
+## Challenge one finding
+
+From the project root after [local setup](#run-locally), import the included four-claim STAT6 recording. This is offline. Each import prints a new investigation ID on its first line.
+
+```sh
+python -m examples.investigate start --recording src/evidence_review/web/codex-stat6.json
+```
+
+To start fresh instead, use `start --question "Compare the evidence for AK-1690 and the Pfizer patent series on STAT6."`. Both modes accept repeated `--assume "…"` arguments. The fresh run uses your Codex login. Claim IDs follow the order of calls in that recording, so inspect the IDs before choosing.
+
+For the included recording, **C2** is the prediction about the patent series. **C1** concerns experimental confirmation. Replace the example ID below with the one printed at import.
+
+```sh
+ID=your_investigation_id
+python -m examples.investigate show "$ID"
+python -m examples.investigate recheck "$ID" --base 1 --select C2 --flag C1 \
+  --judgment "Limit this interpretation to the top ten." \
+  --reason "Does the mean profile justify a statement about every compound?"
+python -m examples.investigate compare "$ID" 1 2
+python -m examples.investigate show "$ID" --revision 1
+```
+
+The scientist's judgment stays separate from the verifier's assessment. Codex receives the reasoning as a concern to examine. Each selected claim goes through citation checks before a model runs. The ledger preserves the previous verdict on flagged claims and marks them **New evidence not reviewed**. The other findings carry forward. Rechecking a claim that the ledger rejects costs zero verifier calls.
+
+A fresh [four-claim run](docs/reassessment.md) used three verifier calls initially and one on revision 2. Counts describe verifier invocations, not tokens or costs. An unavailable verifier leaves its reason and a next step.
+
+### Review in agent chat
+
+For a chat client with its working directory at the project root, start a dedicated stdio server with `.venv/bin/python -m examples.investigate serve ID` using the actual investigation ID. To register it in Codex from that directory, use the following command.
+
+```sh
+codex mcp add investigation-review -- "$PWD/.venv/bin/python" -m examples.investigate --db "$PWD/.review/investigations.sqlite3" serve "$ID"
+```
+
+Ask the agent to call `inspect_revision`, explain which claims share evidence and wait for your choice. Use `reassess_findings` with the base revision and your selected IDs, then `compare_revisions`. Review the requested IDs before approving a write. The server checks the base revision and IDs. The client controls human approval. The original `evidence-mcp` server remains read-only.
+
+Use **public data only**. The demo stores snapshots in `.review/investigations.sqlite3` by default. Rechecking sends the claim, matching public evidence and your reason to Codex. A connected agent can read the chosen investigation, including your notes. Only import trusted recordings. The importer checks public evidence records against the bundled dataset, but cannot authenticate a recording's author or model verdicts. These commands work independently of the web review audit log.
+
 ## Scripted walkthrough
 
 The [17-step STAT6 walkthrough](docs/stat6-review.gif) shows the same evidence checks with a fixed draft and scripted model verdicts. The SQLite lookups and ledger rules run locally. [Reproduce the binding decision over MCP](examples/verify_stat6.py) without a model.
