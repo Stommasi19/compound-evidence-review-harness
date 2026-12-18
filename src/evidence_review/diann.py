@@ -7,6 +7,7 @@ import io
 import math
 from pathlib import Path
 
+from .measurements import reading_value, source_rows
 from .repository import Evidence
 
 MANIFEST_FIELDS = {"run", "compound", "condition", "replicate", "source_url"}
@@ -15,30 +16,30 @@ MANIFEST_FIELDS = {"run", "compound", "condition", "replicate", "source_url"}
 def _cells(matrix: bytes, manifest: bytes, *, require_url: bool):
     required = MANIFEST_FIELDS if require_url else MANIFEST_FIELDS - {"source_url"}
     with io.StringIO(manifest.decode("utf-8-sig"), newline="") as source:
-        reader = csv.DictReader(source)
-        fields = reader.fieldnames or []
+        reader = csv.reader(source, strict=True)
+        fields = next(reader, [])
         if len(fields) != len(set(fields)) or not required.issubset(fields):
             raise ValueError("Expected unique manifest columns including " + ", ".join(sorted(required)))
         samples = {}
-        for line, row in enumerate(reader, start=2):
+        for line, row in source_rows(reader, fields):
             sample = {name: (row.get(name) or "").strip() for name in MANIFEST_FIELDS}
             sample["origin"] = (row.get("origin") or "local").strip()
-            if None in row or not all(sample[name] for name in required) or sample["run"] in samples:
+            if not all(sample[name] for name in required) or sample["run"] in samples:
                 raise ValueError(f"Manifest row {line} has missing fields or a duplicate run.")
             samples[sample["run"]] = sample
     if not samples:
         raise ValueError("Provide at least one sample in the manifest.")
 
     with io.StringIO(matrix.decode("utf-8-sig"), newline="") as source:
-        reader = csv.DictReader(source, delimiter="\t")
-        columns = reader.fieldnames or []
+        reader = csv.reader(source, delimiter="\t", strict=True)
+        columns = next(reader, [])
         if "Protein.Group" not in columns or len(set(columns)) != len(columns):
             raise ValueError("Provide a DIA-NN protein-group matrix with unique columns.")
         if missing := set(samples).difference(columns):
             raise ValueError(f"Manifest runs missing from matrix: {', '.join(sorted(missing))}.")
-        for line, row in enumerate(reader, start=2):
+        for line, row in source_rows(reader, columns):
             group = (row.get("Protein.Group") or "").strip()
-            if not group or None in row or None in row.values():
+            if not group:
                 raise ValueError(f"Invalid protein-group matrix row {line}.")
             gene = (row.get("Genes") or "").strip()
             # Multi-gene protein groups remain groups. No abundance value is
@@ -49,7 +50,7 @@ def _cells(matrix: bytes, manifest: bytes, *, require_url: bool):
                 if raw_value.casefold() in {"", "na", "nan", "null"}:
                     continue
                 try:
-                    abundance = float(raw_value)
+                    abundance = reading_value(raw_value)
                 except ValueError as exc:
                     raise ValueError(f"Invalid abundance in matrix row {line}, run {run}.") from exc
                 if not math.isfinite(abundance) or abundance < 0:
@@ -106,7 +107,7 @@ def main() -> None:
             writer = csv.DictWriter(file, fieldnames=[k for k, v in Evidence.model_fields.items() if v.is_required()])
             writer.writeheader()
             writer.writerows(record.model_dump() for record in records)
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, csv.Error) as exc:
         parser.exit(1, f"Import failed: {exc}\n")
     print(f"Imported {len(records)} observations to {args.output}.")
 
