@@ -8,7 +8,9 @@ from unittest.mock import Mock, patch
 
 from evidence_review.assays import AssayRepository, build_snapshot, read_table
 from evidence_review.config import configured_repository, configured_verifier
+from evidence_review.contracts import ClaimSet, ReviewInput
 from evidence_review.mcp_server import create_server
+from evidence_review.review import review
 from evidence_review.providers import UnavailableVerifier
 
 PLATE = Path(__file__).parents[1] / "examples/assays/plate.csv"
@@ -236,9 +238,23 @@ class AssayTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("next_offset", last)
         combined = first["records"] + last["records"]
         self.assertEqual([row["measurement"]["value"] for row in combined], list(range(30)))
-        _, check = await server.call_tool("verify_claim", {
-            **pair, "statement": "Example", "claim_kind": "reported_assay_observation",
-            "evidence_ids": [combined[0]["evidence_id"]],
-        })
-        self.assertEqual(check["status"], "insufficient")
-        self.assertEqual(check["verifier"], "ledger")
+        for citation, status in ((combined[0]["evidence_id"], "insufficient"),
+                                 (last["records"][0]["evidence_id"], "insufficient"), ("missing", "withheld")):
+            with self.subTest(citation=citation):
+                _, check = await server.call_tool("verify_claim", {
+                    **pair, "statement": "Example", "claim_kind": "reported_assay_observation",
+                    "evidence_ids": [citation],
+                })
+                self.assertEqual(check["status"], status)
+                self.assertEqual(check["verifier"], "ledger")
+                self.assertFalse(check["publishable"])
+
+    def test_report_discloses_truncation_even_without_a_draft_claim(self):
+        rows = [dict(self.rows[0], result_id=str(i)) for i in range(25)]
+        build_snapshot(self.db, [rows])
+        drafter = Mock()
+        drafter.draft.return_value = ClaimSet(claims=[])
+        report = review(ReviewInput(compounds=["Example A"], protein="Target X", question="Which observations?"),
+                        self.open(), drafter, UnavailableVerifier(), mode="test")
+        self.assertEqual(len(report.evidence), 24)
+        self.assertIn("24 of 25", report.gaps[0])

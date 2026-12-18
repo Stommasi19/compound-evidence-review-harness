@@ -1,3 +1,4 @@
+import io
 import json
 from pathlib import Path
 import tempfile
@@ -7,7 +8,7 @@ from unittest.mock import patch
 from evidence_review.config import PACKAGE
 from evidence_review.contracts import Verdict
 from evidence_review.investigations import Investigations
-from examples.investigate import describe, initial_revision, investigation_server
+from examples.investigate import describe, initial_revision, investigation_server, main
 
 
 def recording():
@@ -90,6 +91,29 @@ class RecordingTests(unittest.TestCase):
                 next(c for c in run["calls"] if c["tool"] == tool)[section][field] = value
                 with self.assertRaises(ValueError):
                     initial_revision(run, [])
+
+    def test_invalid_live_question_is_rejected_before_codex_capture(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("examples.investigate.capture") as capture:
+            args = ["investigate", "--db", str(Path(tmp) / "review.db"), "start", "--question"]
+            for question in (" ", "Q" * 501):
+                with self.subTest(length=len(question)), patch("sys.argv", [*args, question]):
+                    with patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit) as error:
+                        main()
+                    self.assertNotEqual(error.exception.code, 0)
+                    capture.assert_not_called()
+            capture.return_value = recording()
+            with patch("sys.argv", [*args, "Q" * 500]), patch("sys.stdout", io.StringIO()):
+                main()
+            capture.assert_called_once()
+
+    def test_recorded_questions_must_fit_the_review_contract(self):
+        run = recording()
+        for question in (" ", "Q" * 501):
+            run["question"] = question
+            with self.assertRaises(ValueError):
+                initial_revision(run, [])
+        run["question"] = "Q" * 500
+        self.assertEqual(initial_revision(run, []).question, run["question"])
 
     def test_changed_dataset_or_observation_cannot_pass_as_public(self):
         run = recording()

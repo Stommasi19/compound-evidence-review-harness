@@ -6,7 +6,7 @@ from typing import Protocol
 from pydantic import BaseModel, Field
 
 from .contracts import ClaimSet, ReviewInput, Verifier
-from .ledger import Ledger, ReviewStep, evaluate
+from .ledger import MAX_PAIR_RECORDS, Ledger, ReviewStep, evaluate
 from .repository import Evidence, EvidenceRepository
 
 EvidenceCall = Callable[[str, dict], dict]
@@ -69,6 +69,11 @@ def review(
         f"No records found for {name} / {request.protein} in this dataset."
         for name in request.compounds if not ledger.pairs[name.casefold()]
     ]
+    for name in request.compounds:
+        ids = ledger.truncated.get(name.casefold())
+        if ids:
+            gaps.append(f"Showing {MAX_PAIR_RECORDS} of {len(ids)} observations for {name} / {request.protein}. "
+                        "Verification requires a narrower dataset. Inspect remaining pages with search_evidence.")
     return ReviewReport(
         request=request, dataset=repository.name, revision=repository.revision, searches=ledger.searches,
         evidence=list(ledger.records.values()), decisions=decisions, gaps=gaps, mode=mode, steps=ledger.steps,

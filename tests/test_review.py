@@ -15,7 +15,7 @@ from evidence_review.providers import (
     OpenAICompatibleVerifier,
     UnavailableVerifier,
 )
-from evidence_review.review import review
+from evidence_review.review import DraftError, review
 from test_evidence import public_repository
 from test_gate import REQUEST, CapturingVerifier, FixedDrafter, binding_claim
 
@@ -161,6 +161,15 @@ class ProviderTests(unittest.TestCase):
             verdict = verifier.assess(binding_claim("known"), [], [])
         self.assertEqual(verdict.status, "unavailable")
         self.assertFalse(verdict.publishable)
+
+    def test_invalid_message_shapes_fail_as_draft_errors(self):
+        for message in (None, [], "unstructured"):
+            with self.subTest(message=message), httpx.Client(transport=httpx.MockTransport(
+                lambda request: httpx.Response(200, json={"choices": [{"message": message}]})
+            )) as client:
+                drafter = OpenAICompatibleDrafter("http://localhost/v1", "test", client=client)
+                with self.assertRaises(DraftError):
+                    drafter.draft(REQUEST, self.fail)
 
     def test_compatible_model_tool_call_and_response(self):
         requests = []

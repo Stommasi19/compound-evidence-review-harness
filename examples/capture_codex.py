@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from textwrap import fill
 
 from evidence_review.config import PUBLIC_ASSAYS, PUBLIC_DATA, recorder_repository
-from evidence_review.contracts import Claim, Verdict
+from evidence_review.contracts import QUESTION, Claim, Verdict
 from evidence_review.literature import TOOLS as LITERATURE_TOOLS
 from evidence_review.mcp_server import create_server
 from evidence_review.providers import ModelAssessment, SUPPORT_INSTRUCTIONS
@@ -224,8 +224,9 @@ def main():
         return
     if args.output.exists():
         parser.error("Choose a new output path to preserve the previous recording.")
-    question = (args.question or input("Question > ")).strip()
-    if not question or len(question) > 500:
+    try:
+        question = QUESTION.validate_python(args.question if args.question is not None else input("Question > "))
+    except ValueError:
         parser.error("Enter a public-data question of 1–500 characters.")
     print("Codex · public evidence · MCP", flush=True)
     try:

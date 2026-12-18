@@ -24,7 +24,8 @@ class Ledger:
     searches: list[dict] = field(default_factory=list)
     records: dict[str, Evidence] = field(default_factory=dict)
     pairs: dict[str, list[Evidence]] = field(default_factory=dict)
-    truncated: set[str] = field(default_factory=set)
+    # Keep identifiers across pages for attribution without enlarging the verifier prompt.
+    truncated: dict[str, set[str]] = field(default_factory=dict)
     steps: list[ReviewStep] = field(default_factory=list)
     on_step: Callable[[ReviewStep], None] | None = None
     verifier_calls: int = 0
@@ -54,7 +55,9 @@ class Ledger:
         records = all_records[offset:offset + MAX_PAIR_RECORDS]
         self.pairs[key] = records
         if len(all_records) > len(records):
-            self.truncated.add(key)
+            self.truncated[key] = {row.evidence_id for row in all_records}
+        else:
+            self.truncated.pop(key, None)
         self.records.update((record.evidence_id, record) for record in records)
         self.searches.append(
             {
@@ -98,7 +101,8 @@ def evaluate(claim: Claim, ledger: Ledger, verifier: Verifier) -> Verdict:
         return Verdict(status="withheld", reason="The claim changes the target of the review.", verifier="ledger")
     if compound not in ledger.pairs:
         return Verdict(status="insufficient", reason="This compound was not searched.", verifier="ledger")
-    if not cited_ids.issubset({row.evidence_id for row in matching}):
+    matching_ids = ledger.truncated.get(compound) or {row.evidence_id for row in matching}
+    if not cited_ids.issubset(matching_ids):
         return Verdict(
             status="withheld", reason="A citation was not retrieved for this compound and target.", verifier="ledger"
         )
