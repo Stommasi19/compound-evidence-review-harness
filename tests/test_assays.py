@@ -1,3 +1,4 @@
+import csv
 import os
 from pathlib import Path
 import sqlite3
@@ -55,6 +56,42 @@ class AssayTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             build_snapshot(self.db, [read_table(PLATE), []])
         self.assertFalse(self.db.exists())
+
+    def test_construct_qualifiers_do_not_identify_a_target(self):
+        rows = [dict(row, protein=f"Target {target} (mutant)") for row, target in zip(self.rows, "XY")]
+        build_snapshot(self.db, [rows])
+        repo = self.open()
+        self.assertFalse(repo.search("Example A", "mutant"))
+        self.assertFalse(repo.search("Example A", "Target X"))
+        row, = repo.search("Example A", "target x (MUTANT)")
+        self.assertEqual(row.measurement.result_id, "A1")
+
+    def test_source_rows_point_to_the_first_physical_line(self):
+        from evidence_review.diann import matrix_results
+
+        plate = self.db.parent / "plate.csv"
+        plate.write_text(PLATE.read_text().replace("\n", "\n\n", 1).replace("W1,example", 'W1,"first\nwell"'))
+        matrix = self.db.parent / "matrix.tsv"
+        matrix.write_text("Protein.Group\tS1\tS2\n\nG1\t3\t4\n")
+        build_snapshot(self.db, [read_table(plate), matrix_results(matrix, PLATE.with_name("samples.csv"))])
+        repo = self.open()
+        mean, first, second = repo.search("Example A", "Target X")
+        self.assertEqual([r.measurement.source_row for r in (first, second, mean)], [3, 5, 6])
+        self.assertEqual([r.measurement.source_row for r in repo.search("Example A", "G1")], [3, 3])
+
+    def test_nonzero_readings_cannot_underflow_to_zero(self):
+        from evidence_review.diann import matrix_results
+
+        matrix = self.db.parent / "matrix.tsv"
+        for value in ("1e-4000", "-1e-4000"):
+            matrix.write_text(f"Protein.Group\tS1\tS2\nG1\t{value}\t4\n")
+            for source, rows in (("plate", [dict(self.rows[0], value=value)]),
+                                 ("matrix", matrix_results(matrix, PLATE.with_name("samples.csv")))):
+                with self.subTest(source=source, value=value):
+                    db = self.db.parent / f"{source}-{value}.db"
+                    with self.assertRaises(ValueError):
+                        build_snapshot(db, [rows])
+                    self.assertFalse(db.exists())
 
     def test_new_file_has_new_identity_and_preserves_previous_run(self):
         build_snapshot(self.db, [read_table(PLATE)])
@@ -126,6 +163,22 @@ class AssayTests(unittest.IsolatedAsyncioTestCase):
         self.db = self.db.with_name("changed.db")
         build_snapshot(self.db, [matrix_results(matrix, changed)])
         self.assertIsNone(self.open().get(first.evidence_id))
+
+    def test_unterminated_quotes_cannot_publish_partial_runs(self):
+        from evidence_review.diann import matrix_results
+
+        matrix = self.db.parent / "matrix.tsv"
+        samples = self.db.parent / "samples.csv"
+        for source in ("manifest", "matrix"):
+            with self.subTest(source=source):
+                replicate = '"1' if source == "manifest" else "1"
+                reading = '"4' if source == "matrix" else "4"
+                samples.write_text(f"run,compound,condition,replicate\nS1,C,test,{replicate}\nS2,C,test,2\n")
+                matrix.write_text(f"Protein.Group\tS1\tS2\nG1\t3\t{reading}")
+                db = self.db.parent / f"{source}.db"
+                with self.assertRaises((csv.Error, ValueError)):
+                    build_snapshot(db, [matrix_results(matrix, samples)])
+                self.assertFalse(db.exists())
 
     def test_missing_matrix_column_is_not_an_empty_measurement(self):
         from evidence_review.diann import matrix_results

@@ -13,8 +13,8 @@ from tempfile import TemporaryDirectory
 from threading import Lock
 
 from .diann import matrix_results
-from .measurements import Measurement
-from .repository import Evidence, pair_key, target_labels
+from .measurements import Measurement, source_rows
+from .repository import Evidence, pair_key
 
 SCHEMA = """
 CREATE TABLE runs (
@@ -49,14 +49,12 @@ OPTIONAL = {"derived_from", "source_url"}
 def read_table(path: Path):
     data = path.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
-    table = csv.DictReader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
-    fields = table.fieldnames or []
+    table = csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
+    fields = next(table, [])
     if (len(fields) != len(set(fields)) or not set(COLUMNS).issubset(fields)
             or set(fields).difference(COLUMNS, OPTIONAL)):
         raise ValueError(f"Expected columns {', '.join(COLUMNS)} and optionally derived_from, source_url.")
-    for line, row in enumerate(table, 2):
-        if None in row or None in row.values():
-            raise ValueError(f"{path.name} row {line} has the wrong number of fields.")
+    for line, row in source_rows(table, fields):
         parents = row.pop("derived_from", "").strip()
         yield dict(row, source_file=path.name, source_sha256=digest, source_row=line,
                    derived_from=parents.split("|") if parents else ())
@@ -109,9 +107,8 @@ def _load(db: sqlite3.Connection, batches) -> int:
             db.execute("INSERT INTO measurements VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                        (row.evidence_id, m.run_id, m.result_id, m.sample, m.condition, m.replicate, row.compound,
                         row.protein, m.stage, m.metric, m.relation, m.value, m.unit, m.source_row, row.source_url))
-            db.executemany("INSERT INTO labels VALUES (?,?,?)", [
-                (*pair_key(row.compound, label), row.evidence_id) for label in target_labels(row.protein)
-            ])
+            # Parentheses in exports can identify a construct.
+            db.execute("INSERT INTO labels VALUES (?,?,?)", (*pair_key(row.compound, row.protein), row.evidence_id))
             links.extend((row.evidence_id, ref) for ref in refs)
             revision.update(row.model_dump_json().encode())
             count += 1
@@ -157,13 +154,6 @@ class AssayRepository:
             if not snapshot:
                 raise ValueError("Missing assay snapshot revision.")
             self.revision = snapshot[0]
-            self.target_aliases = {}
-            for compound, protein in self._db.execute(
-                "SELECT DISTINCT compound, protein FROM measurements WHERE instr(protein, ' (') > 0"
-            ):
-                labels = target_labels(protein)
-                for label in labels:
-                    self.target_aliases.setdefault(pair_key(compound, label), set()).update(labels)
         except Exception:
             self.close()
             raise
@@ -193,10 +183,13 @@ class AssayRepository:
         return records
 
     def search(self, compound: str, protein: str) -> list[Evidence]:
-        return self._select("""
+        key = pair_key(compound, protein)
+        rows = self._select("""
             JOIN labels USING (evidence_id) WHERE compound_key=? AND protein_key=?
             ORDER BY m.stage, m.run_id, m.result_id
-        """, pair_key(compound, protein))
+        """, key)
+        # Older snapshots may still have extra keys for parenthetical qualifiers.
+        return [row for row in rows if pair_key(row.compound, row.protein) == key]
 
     def get(self, evidence_id: str) -> Evidence | None:
         rows = self._select("WHERE m.evidence_id=?", (evidence_id,))
