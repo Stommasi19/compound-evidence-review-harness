@@ -29,8 +29,10 @@ function callView({tool, arguments: args, result}) {
   } else if (tool === "search_literature") {
     panel.append(node("h2", args.query));
     if (result.gap) panel.append(node("p", result.gap, "status"));
-    else panel.append(node("p", result.papers.length + " of " + result.matched +
-      " Europe PMC hits · Open a passage before citing a paper.", "quiet"));
+    if (Number.isInteger(result.matched)) {
+      panel.append(node("p", result.papers.length + " of " + result.matched +
+        " Europe PMC hits · Open a passage before citing a paper.", "quiet"));
+    }
     for (const paper of result.papers) {
       const entry = node("article", "", "entry");
       const link = node("a", paper.title);

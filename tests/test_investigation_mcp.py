@@ -55,6 +55,25 @@ class RecordingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "differs"):
             initial_revision(run, [])
 
+    def test_literature_replay_keeps_snapshot_and_partial_search_warnings(self):
+        run = recording()
+        paper = {"paper_id": "MED:123", "title": "First", "open_access": False,
+                 "retrieved_at": "2025-01-01T00:00:00Z"}
+        run["calls"] = [
+            {"tool": "search_literature", "arguments": {"query": "updated"},
+             "result": {"papers": [paper], "matched": 100, "limited": True, "gap": "Content changed for MED:123."}},
+            {"tool": "search_literature", "arguments": {"query": "failed"},
+             "result": {"papers": [], "gap": "Retry the search later."}},
+            {"tool": "search_literature", "arguments": {"query": "empty"},
+             "result": {"papers": [], "matched": 0, "limited": False}},
+        ]
+        gaps = initial_revision(run, []).gaps
+        self.assertIn("Content changed for MED:123.", gaps)
+        self.assertIn("Only 1 of 100 hits shown. Narrow the query.", gaps)
+        self.assertIn("Retry the search later.", gaps)
+        self.assertEqual([gap for gap in gaps if gap.startswith("No papers")],
+                         ["No papers for empty. Ask the scientist for another public query."])
+
     def test_partial_capture_keeps_usable_evidence_and_discloses_gaps(self):
         run = recording()
         run["calls"] = run["calls"][:2]

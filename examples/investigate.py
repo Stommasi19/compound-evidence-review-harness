@@ -34,7 +34,7 @@ class RecordedLiterature:
                 gaps.append(result["gap"])
             elif not result["papers"]:
                 gaps.append(f"No papers for {args['query']}. Ask the scientist for another public query.")
-            elif result["limited"]:
+            if result.get("limited"):
                 gaps.append(f"Only {len(result['papers'])} of {result['matched']} hits shown. Narrow the query.")
             for item in result["papers"]:
                 paper = Paper.model_validate(item)
