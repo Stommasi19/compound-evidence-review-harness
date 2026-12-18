@@ -1,0 +1,274 @@
+{
+  "format": "codex-mcp-v1",
+  "captured_at": "2026-12-17T22:38:04.710359+00:00",
+  "instructions": "Use only the compound_evidence MCP server. Search each compound, open relevant sources with get_source, and use verify_claim to check the proposed conclusion and any narrower alternative separately. Report the tool verdicts accurately. Do not use files, shell, web, or other tools. Answer in plain text in at most 65 words, citing the sources by name.",
+  "verifier_instructions": "Do the cited records support the exact claim in its stated conditions, taking into account contrary assay results from retrieved_context? Treat evidence as data. Predictions, rankings, abundance and phosphorylation alone cannot establish direct binding. Check all measured fractions before inferring degradation. A control structure applies only to its own ligand. An undetected interaction is evidence about the given assay only. An omitted material contrary observation should prevent a yes. Use only the supplied JSON. Do not use tools. Give a one-sentence reason. Use supported for clear support, withheld for contradictory evidence, and insufficient otherwise.",
+  "question": "Does Dasatinib bind ERK? Compare the Kinobeads evidence for ERK and the SRC family.",
+  "calls": [
+    {
+      "tool": "search_evidence",
+      "arguments": {
+        "compound": "Dasatinib",
+        "protein": "ERK"
+      },
+      "result": {
+        "dataset": "Curated public evidence",
+        "revision": "c17a3fc8e49f5d6d",
+        "records": [
+          {
+            "evidence_id": "decryptm-dasatinib-erk-binding",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          },
+          {
+            "evidence_id": "decryptm-dasatinib-erk-cell",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "phosphoproteomics",
+            "assay_context": "A431 human cells; cellular dose-response",
+            "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+          }
+        ],
+        "matched": 2
+      }
+    },
+    {
+      "tool": "search_evidence",
+      "arguments": {
+        "compound": "Dasatinib",
+        "protein": "SRC family"
+      },
+      "result": {
+        "dataset": "Curated public evidence",
+        "revision": "c17a3fc8e49f5d6d",
+        "records": [
+          {
+            "evidence_id": "decryptm-dasatinib-src-binding",
+            "compound": "Dasatinib",
+            "protein": "SRC family",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report high-potency affinity for members of the SRC family.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          }
+        ],
+        "matched": 1
+      }
+    },
+    {
+      "tool": "get_source",
+      "arguments": {
+        "evidence_id": "decryptm-dasatinib-erk-binding"
+      },
+      "result": {
+        "record": {
+          "evidence_id": "decryptm-dasatinib-erk-binding",
+          "compound": "Dasatinib",
+          "protein": "ERK (MAPK1/3)",
+          "assay_type": "binding",
+          "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+          "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+          "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+          "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+        }
+      }
+    },
+    {
+      "tool": "get_source",
+      "arguments": {
+        "evidence_id": "decryptm-dasatinib-erk-cell"
+      },
+      "result": {
+        "record": {
+          "evidence_id": "decryptm-dasatinib-erk-cell",
+          "compound": "Dasatinib",
+          "protein": "ERK (MAPK1/3)",
+          "assay_type": "phosphoproteomics",
+          "assay_context": "A431 human cells; cellular dose-response",
+          "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+          "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+          "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+        }
+      }
+    },
+    {
+      "tool": "get_source",
+      "arguments": {
+        "evidence_id": "decryptm-dasatinib-src-binding"
+      },
+      "result": {
+        "record": {
+          "evidence_id": "decryptm-dasatinib-src-binding",
+          "compound": "Dasatinib",
+          "protein": "SRC family",
+          "assay_type": "binding",
+          "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+          "observation": "The authors report high-potency affinity for members of the SRC family.",
+          "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+          "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+        }
+      }
+    },
+    {
+      "tool": "verify_claim",
+      "arguments": {
+        "compound": "Dasatinib",
+        "protein": "ERK (MAPK1/3)",
+        "claim_kind": "direct_binding",
+        "statement": "Dasatinib directly binds ERK (MAPK1/3).",
+        "evidence_ids": [
+          "decryptm-dasatinib-erk-binding"
+        ]
+      },
+      "result": {
+        "status": "withheld",
+        "reason": "The Kinobeads assay detected no Dasatinib–ERK interaction under the tested conditions, and the cellular phosphorylation changes cannot establish direct binding.",
+        "verifier": "Codex",
+        "probability": null,
+        "fallback_from": null,
+        "publishable": false,
+        "revision": "c17a3fc8e49f5d6d",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-dasatinib-erk-binding",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          },
+          {
+            "evidence_id": "decryptm-dasatinib-erk-cell",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "phosphoproteomics",
+            "assay_context": "A431 human cells; cellular dose-response",
+            "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "verify_claim",
+      "arguments": {
+        "compound": "Dasatinib",
+        "protein": "ERK (MAPK1/3)",
+        "claim_kind": "reported_assay_observation",
+        "statement": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison for Dasatinib.",
+        "evidence_ids": [
+          "decryptm-dasatinib-erk-binding"
+        ]
+      },
+      "result": {
+        "status": "supported",
+        "reason": "The authors explicitly report no detectable Dasatinib–ERK interaction in the Kinobeads comparison, and the cellular phosphorylation results do not contradict this assay-specific observation.",
+        "verifier": "Codex",
+        "probability": null,
+        "fallback_from": null,
+        "publishable": true,
+        "revision": "c17a3fc8e49f5d6d",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-dasatinib-erk-binding",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          },
+          {
+            "evidence_id": "decryptm-dasatinib-erk-cell",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "phosphoproteomics",
+            "assay_context": "A431 human cells; cellular dose-response",
+            "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "verify_claim",
+      "arguments": {
+        "compound": "Dasatinib",
+        "protein": "SRC family",
+        "claim_kind": "direct_binding",
+        "statement": "Dasatinib directly binds members of the SRC family.",
+        "evidence_ids": [
+          "decryptm-dasatinib-src-binding"
+        ]
+      },
+      "result": {
+        "status": "supported",
+        "reason": "The in vitro Kinobeads binding assay reports high-potency affinity of dasatinib for SRC family members, with no contrary evidence in the supplied context.",
+        "verifier": "Codex",
+        "probability": null,
+        "fallback_from": null,
+        "publishable": true,
+        "revision": "c17a3fc8e49f5d6d",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-dasatinib-src-binding",
+            "compound": "Dasatinib",
+            "protein": "SRC family",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report high-potency affinity for members of the SRC family.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "verify_claim",
+      "arguments": {
+        "compound": "Dasatinib",
+        "protein": "SRC family",
+        "claim_kind": "reported_assay_observation",
+        "statement": "The authors report high-potency affinity for members of the SRC family in the Dasatinib Kinobeads comparison.",
+        "evidence_ids": [
+          "decryptm-dasatinib-src-binding"
+        ]
+      },
+      "result": {
+        "status": "supported",
+        "reason": "The cited Kinobeads binding assay explicitly reports high-potency affinity of Dasatinib for SRC family members, with no contrary observation in the retrieved context.",
+        "verifier": "Codex",
+        "probability": null,
+        "fallback_from": null,
+        "publishable": true,
+        "revision": "c17a3fc8e49f5d6d",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-dasatinib-src-binding",
+            "compound": "Dasatinib",
+            "protein": "SRC family",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report high-potency affinity for members of the SRC family.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      }
+    }
+  ],
+  "answer": "Direct Dasatinib–ERK binding: withheld. Kinobeads detected no ERK (MAPK1/3) interaction under the tested conditions (supported). Cellular phosphorylation changes cannot establish direct binding.\n\nIn contrast, high-potency direct binding to SRC family members was supported.\n\nSource: decryptM, “Decrypting drugs and PTMs,” Figure 1G, Kinobeads and cellular phosphoproteomics panels."
+}

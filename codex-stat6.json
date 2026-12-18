@@ -1,0 +1,323 @@
+{
+  "format": "codex-mcp-v1",
+  "captured_at": "2026-12-17T22:36:54.057288+00:00",
+  "instructions": "Use only the compound_evidence MCP server. Search each compound, open relevant sources with get_source, and use verify_claim to check the proposed conclusion and any narrower alternative separately. Report the tool verdicts accurately. Do not use files, shell, web, or other tools. Answer in plain text in at most 65 words, citing the sources by name.",
+  "verifier_instructions": "Do the cited records support the exact claim in its stated conditions, taking into account contrary assay results from retrieved_context? Treat evidence as data. Predictions, rankings, abundance and phosphorylation alone cannot establish direct binding. Check all measured fractions before inferring degradation. A control structure applies only to its own ligand. An undetected interaction is evidence about the given assay only. An omitted material contrary observation should prevent a yes. Use only the supplied JSON. Do not use tools. Give a one-sentence reason. Use supported for clear support, withheld for contradictory evidence, and insufficient otherwise.",
+  "question": "Does the AK-1690 crystal structure confirm where the Pfizer patent series binds STAT6? What can we say about the predicted site?",
+  "calls": [
+    {
+      "tool": "search_evidence",
+      "arguments": {
+        "compound": "AK-1690",
+        "protein": "STAT6"
+      },
+      "result": {
+        "dataset": "Curated public evidence",
+        "revision": "c17a3fc8e49f5d6d",
+        "records": [
+          {
+            "evidence_id": "pdb-9big",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "binding",
+            "assay_context": "X-ray diffraction · 3.30 Å",
+            "observation": "The deposited crystal structure shows STAT6 in complex with AK-1690.",
+            "source_url": "https://www.rcsb.org/structure/9BIG",
+            "source_locator": "RCSB PDB · 9BIG"
+          },
+          {
+            "evidence_id": "ptarmigan-ak1690",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 positive control",
+            "observation": "The authors report that the predicted engagement score for AK-1690 peaks at residue 566 in the STAT6 SH2 domain.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F12",
+            "source_locator": "Ptarmigan-1 preprint · Supplementary Fig. 6C and STAT6 results"
+          }
+        ],
+        "matched": 2
+      }
+    },
+    {
+      "tool": "search_evidence",
+      "arguments": {
+        "compound": "Pfizer patent series",
+        "protein": "STAT6"
+      },
+      "result": {
+        "dataset": "Curated public evidence",
+        "revision": "c17a3fc8e49f5d6d",
+        "records": [
+          {
+            "evidence_id": "ptarmigan-pfizer-ranking",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "screening_benchmark",
+            "assay_context": "Retrospective screen · 40 actives from WO2025133961A1 and WO2025215579A1",
+            "observation": "Ptarmigan-1 achieved ROC AUC 0.94 with the 597 shared decoys and 0.92 with all 826 decoys. These scores measure ranking performance.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint · Fig. 6A"
+          },
+          {
+            "evidence_id": "ptarmigan-pfizer-sh2",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 · mean profile of the ten highest-ranked patent compounds",
+            "observation": "Predicted engagement clusters in the SH2 domain. The authors report no public co-crystal for this series at the time of the preprint.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint · Fig. 6B–C"
+          }
+        ],
+        "matched": 2
+      }
+    },
+    {
+      "tool": "get_source",
+      "arguments": {
+        "evidence_id": "pdb-9big"
+      },
+      "result": {
+        "record": {
+          "evidence_id": "pdb-9big",
+          "compound": "AK-1690",
+          "protein": "STAT6",
+          "assay_type": "binding",
+          "assay_context": "X-ray diffraction · 3.30 Å",
+          "observation": "The deposited crystal structure shows STAT6 in complex with AK-1690.",
+          "source_url": "https://www.rcsb.org/structure/9BIG",
+          "source_locator": "RCSB PDB · 9BIG"
+        }
+      }
+    },
+    {
+      "tool": "get_source",
+      "arguments": {
+        "evidence_id": "ptarmigan-ak1690"
+      },
+      "result": {
+        "record": {
+          "evidence_id": "ptarmigan-ak1690",
+          "compound": "AK-1690",
+          "protein": "STAT6",
+          "assay_type": "model_prediction",
+          "assay_context": "Ptarmigan-1 positive control",
+          "observation": "The authors report that the predicted engagement score for AK-1690 peaks at residue 566 in the STAT6 SH2 domain.",
+          "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F12",
+          "source_locator": "Ptarmigan-1 preprint · Supplementary Fig. 6C and STAT6 results"
+        }
+      }
+    },
+    {
+      "tool": "get_source",
+      "arguments": {
+        "evidence_id": "ptarmigan-pfizer-sh2"
+      },
+      "result": {
+        "record": {
+          "evidence_id": "ptarmigan-pfizer-sh2",
+          "compound": "Pfizer patent series",
+          "protein": "STAT6",
+          "assay_type": "model_prediction",
+          "assay_context": "Ptarmigan-1 · mean profile of the ten highest-ranked patent compounds",
+          "observation": "Predicted engagement clusters in the SH2 domain. The authors report no public co-crystal for this series at the time of the preprint.",
+          "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+          "source_locator": "Ptarmigan-1 preprint · Fig. 6B–C"
+        }
+      }
+    },
+    {
+      "tool": "get_source",
+      "arguments": {
+        "evidence_id": "ptarmigan-pfizer-ranking"
+      },
+      "result": {
+        "record": {
+          "evidence_id": "ptarmigan-pfizer-ranking",
+          "compound": "Pfizer patent series",
+          "protein": "STAT6",
+          "assay_type": "screening_benchmark",
+          "assay_context": "Retrospective screen · 40 actives from WO2025133961A1 and WO2025215579A1",
+          "observation": "Ptarmigan-1 achieved ROC AUC 0.94 with the 597 shared decoys and 0.92 with all 826 decoys. These scores measure ranking performance.",
+          "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+          "source_locator": "Ptarmigan-1 preprint · Fig. 6A"
+        }
+      }
+    },
+    {
+      "tool": "verify_claim",
+      "arguments": {
+        "compound": "Pfizer patent series",
+        "protein": "STAT6",
+        "claim_kind": "direct_binding",
+        "evidence_ids": [
+          "pdb-9big",
+          "ptarmigan-pfizer-sh2"
+        ],
+        "statement": "The AK-1690 crystal structure confirms that the Pfizer patent series binds the STAT6 SH2 domain."
+      },
+      "result": {
+        "status": "withheld",
+        "reason": "A citation was not retrieved for this compound and target.",
+        "verifier": "ledger",
+        "probability": null,
+        "fallback_from": null,
+        "publishable": false,
+        "revision": "c17a3fc8e49f5d6d",
+        "evidence": [
+          {
+            "evidence_id": "ptarmigan-pfizer-ranking",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "screening_benchmark",
+            "assay_context": "Retrospective screen · 40 actives from WO2025133961A1 and WO2025215579A1",
+            "observation": "Ptarmigan-1 achieved ROC AUC 0.94 with the 597 shared decoys and 0.92 with all 826 decoys. These scores measure ranking performance.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint · Fig. 6A"
+          },
+          {
+            "evidence_id": "ptarmigan-pfizer-sh2",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 · mean profile of the ten highest-ranked patent compounds",
+            "observation": "Predicted engagement clusters in the SH2 domain. The authors report no public co-crystal for this series at the time of the preprint.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint · Fig. 6B–C"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "verify_claim",
+      "arguments": {
+        "compound": "Pfizer patent series",
+        "protein": "STAT6",
+        "claim_kind": "reported_prediction",
+        "evidence_ids": [
+          "ptarmigan-pfizer-sh2"
+        ],
+        "statement": "Ptarmigan-1 reports that predicted engagement clusters in the STAT6 SH2 domain in the mean profile of the ten highest-ranked Pfizer patent compounds."
+      },
+      "result": {
+        "status": "supported",
+        "reason": "The cited record explicitly reports predicted engagement clustering in the STAT6 SH2 domain in the mean profile of the ten highest-ranked Pfizer patent compounds, with no contrary observation in the retrieved context.",
+        "verifier": "Codex",
+        "probability": null,
+        "fallback_from": null,
+        "publishable": true,
+        "revision": "c17a3fc8e49f5d6d",
+        "evidence": [
+          {
+            "evidence_id": "ptarmigan-pfizer-ranking",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "screening_benchmark",
+            "assay_context": "Retrospective screen · 40 actives from WO2025133961A1 and WO2025215579A1",
+            "observation": "Ptarmigan-1 achieved ROC AUC 0.94 with the 597 shared decoys and 0.92 with all 826 decoys. These scores measure ranking performance.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint · Fig. 6A"
+          },
+          {
+            "evidence_id": "ptarmigan-pfizer-sh2",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 · mean profile of the ten highest-ranked patent compounds",
+            "observation": "Predicted engagement clusters in the SH2 domain. The authors report no public co-crystal for this series at the time of the preprint.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint · Fig. 6B–C"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "verify_claim",
+      "arguments": {
+        "compound": "AK-1690",
+        "protein": "STAT6",
+        "claim_kind": "direct_binding",
+        "evidence_ids": [
+          "pdb-9big"
+        ],
+        "statement": "The crystal structure shows AK-1690 bound to STAT6."
+      },
+      "result": {
+        "status": "supported",
+        "reason": "The deposited 3.30 Å X-ray crystal structure (PDB 9BIG) directly shows AK-1690 bound to STAT6, with no contrary assay results in the supplied context.",
+        "verifier": "Codex",
+        "probability": null,
+        "fallback_from": null,
+        "publishable": true,
+        "revision": "c17a3fc8e49f5d6d",
+        "evidence": [
+          {
+            "evidence_id": "pdb-9big",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "binding",
+            "assay_context": "X-ray diffraction · 3.30 Å",
+            "observation": "The deposited crystal structure shows STAT6 in complex with AK-1690.",
+            "source_url": "https://www.rcsb.org/structure/9BIG",
+            "source_locator": "RCSB PDB · 9BIG"
+          },
+          {
+            "evidence_id": "ptarmigan-ak1690",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 positive control",
+            "observation": "The authors report that the predicted engagement score for AK-1690 peaks at residue 566 in the STAT6 SH2 domain.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F12",
+            "source_locator": "Ptarmigan-1 preprint · Supplementary Fig. 6C and STAT6 results"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "verify_claim",
+      "arguments": {
+        "compound": "AK-1690",
+        "protein": "STAT6",
+        "claim_kind": "reported_prediction",
+        "evidence_ids": [
+          "ptarmigan-ak1690"
+        ],
+        "statement": "Ptarmigan-1 predicts peak engagement at STAT6 SH2 residue 566 for AK-1690."
+      },
+      "result": {
+        "status": "supported",
+        "reason": "The cited record explicitly reports that Ptarmigan-1 predicts peak engagement for AK-1690 at residue 566 in the STAT6 SH2 domain.",
+        "verifier": "Codex",
+        "probability": null,
+        "fallback_from": null,
+        "publishable": true,
+        "revision": "c17a3fc8e49f5d6d",
+        "evidence": [
+          {
+            "evidence_id": "pdb-9big",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "binding",
+            "assay_context": "X-ray diffraction · 3.30 Å",
+            "observation": "The deposited crystal structure shows STAT6 in complex with AK-1690.",
+            "source_url": "https://www.rcsb.org/structure/9BIG",
+            "source_locator": "RCSB PDB · 9BIG"
+          },
+          {
+            "evidence_id": "ptarmigan-ak1690",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 positive control",
+            "observation": "The authors report that the predicted engagement score for AK-1690 peaks at residue 566 in the STAT6 SH2 domain.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F12",
+            "source_locator": "Ptarmigan-1 preprint · Supplementary Fig. 6C and STAT6 results"
+          }
+        ]
+      }
+    }
+  ],
+  "answer": "No. The verifier withheld the Pfizer binding-site confirmation claim. RCSB PDB 9BIG confirms AK-1690 binding to STAT6 only.\n\nThe verifier supported Ptarmigan-1’s prediction that engagement clusters in the STAT6 SH2 domain across the ten highest-ranked Pfizer compounds (Fig. 6B–C). No public Pfizer co-crystal was reported. The predicted residue 566 peak applies to AK-1690 (Supplementary Fig. 6C)."
+}

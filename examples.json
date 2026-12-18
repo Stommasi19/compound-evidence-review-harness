@@ -1,0 +1,1532 @@
+{
+  "stat6": {
+    "run_id": null,
+    "request": {
+      "compounds": [
+        "AK-1690",
+        "Pfizer patent series"
+      ],
+      "protein": "STAT6",
+      "question": "Does the AK-1690 crystal structure confirm where the Pfizer patent compounds bind STAT6?"
+    },
+    "dataset": "Curated public evidence",
+    "revision": "c17a3fc8e49f5d6d",
+    "searches": [
+      {
+        "compound": "AK-1690",
+        "protein": "STAT6",
+        "origin": "harness",
+        "matched": 2,
+        "returned": [
+          "pdb-9big",
+          "ptarmigan-ak1690"
+        ]
+      },
+      {
+        "compound": "Pfizer patent series",
+        "protein": "STAT6",
+        "origin": "harness",
+        "matched": 2,
+        "returned": [
+          "ptarmigan-pfizer-ranking",
+          "ptarmigan-pfizer-sh2"
+        ]
+      },
+      {
+        "compound": "AK-1690",
+        "protein": "STAT6",
+        "origin": "agent",
+        "matched": 2,
+        "returned": [
+          "pdb-9big",
+          "ptarmigan-ak1690"
+        ]
+      },
+      {
+        "compound": "Pfizer patent series",
+        "protein": "STAT6",
+        "origin": "agent",
+        "matched": 2,
+        "returned": [
+          "ptarmigan-pfizer-ranking",
+          "ptarmigan-pfizer-sh2"
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "evidence_id": "pdb-9big",
+        "compound": "AK-1690",
+        "protein": "STAT6",
+        "assay_type": "binding",
+        "assay_context": "X-ray diffraction \u00b7 3.30 \u00c5",
+        "observation": "The deposited crystal structure shows STAT6 in complex with AK-1690.",
+        "source_url": "https://www.rcsb.org/structure/9BIG",
+        "source_locator": "RCSB PDB \u00b7 9BIG"
+      },
+      {
+        "evidence_id": "ptarmigan-ak1690",
+        "compound": "AK-1690",
+        "protein": "STAT6",
+        "assay_type": "model_prediction",
+        "assay_context": "Ptarmigan-1 positive control",
+        "observation": "The authors report that the predicted engagement score for AK-1690 peaks at residue 566 in the STAT6 SH2 domain.",
+        "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F12",
+        "source_locator": "Ptarmigan-1 preprint \u00b7 Supplementary Fig. 6C and STAT6 results"
+      },
+      {
+        "evidence_id": "ptarmigan-pfizer-ranking",
+        "compound": "Pfizer patent series",
+        "protein": "STAT6",
+        "assay_type": "screening_benchmark",
+        "assay_context": "Retrospective screen \u00b7 40 actives from WO2025133961A1 and WO2025215579A1",
+        "observation": "Ptarmigan-1 achieved ROC AUC 0.94 with the 597 shared decoys and 0.92 with all 826 decoys. These scores measure ranking performance.",
+        "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+        "source_locator": "Ptarmigan-1 preprint \u00b7 Fig. 6A"
+      },
+      {
+        "evidence_id": "ptarmigan-pfizer-sh2",
+        "compound": "Pfizer patent series",
+        "protein": "STAT6",
+        "assay_type": "model_prediction",
+        "assay_context": "Ptarmigan-1 \u00b7 mean profile of the ten highest-ranked patent compounds",
+        "observation": "Predicted engagement clusters in the SH2 domain. The authors report no public co-crystal for this series at the time of the preprint.",
+        "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+        "source_locator": "Ptarmigan-1 preprint \u00b7 Fig. 6B\u2013C"
+      }
+    ],
+    "decisions": [
+      {
+        "claim": {
+          "kind": "direct_binding",
+          "compound": "AK-1690",
+          "protein": "STAT6",
+          "statement": "The crystal structure shows AK-1690 bound to STAT6.",
+          "evidence_ids": [
+            "pdb-9big"
+          ]
+        },
+        "verdict": {
+          "status": "supported",
+          "reason": "The deposited structure identifies both the protein and the ligand.",
+          "verifier": "scripted demo",
+          "probability": null,
+          "fallback_from": null
+        },
+        "publishable": true
+      },
+      {
+        "claim": {
+          "kind": "reported_prediction",
+          "compound": "AK-1690",
+          "protein": "STAT6",
+          "statement": "Ptarmigan-1 placed the AK-1690 peak at residue 566 in the STAT6 SH2 domain.",
+          "evidence_ids": [
+            "ptarmigan-ak1690"
+          ]
+        },
+        "verdict": {
+          "status": "supported",
+          "reason": "The authors used AK-1690 as a positive control for site prediction.",
+          "verifier": "scripted demo",
+          "probability": null,
+          "fallback_from": null
+        },
+        "publishable": true
+      },
+      {
+        "claim": {
+          "kind": "reported_prediction",
+          "compound": "Pfizer patent series",
+          "protein": "STAT6",
+          "statement": "Ptarmigan-1 predicts a site in the SH2 domain for the top-ranked patent compounds.",
+          "evidence_ids": [
+            "ptarmigan-pfizer-sh2"
+          ]
+        },
+        "verdict": {
+          "status": "supported",
+          "reason": "Figure 6C averages the predictions for the top ten compounds.",
+          "verifier": "scripted demo",
+          "probability": null,
+          "fallback_from": null
+        },
+        "publishable": true
+      },
+      {
+        "claim": {
+          "kind": "direct_binding",
+          "compound": "Pfizer patent series",
+          "protein": "STAT6",
+          "statement": "The screen confirms that the patent compounds bind directly to the STAT6 SH2 domain.",
+          "evidence_ids": [
+            "ptarmigan-pfizer-ranking",
+            "ptarmigan-pfizer-sh2"
+          ]
+        },
+        "verdict": {
+          "status": "insufficient",
+          "reason": "The citations lack direct binding evidence for this compound and target.",
+          "verifier": "ledger",
+          "probability": null,
+          "fallback_from": null
+        },
+        "publishable": false
+      }
+    ],
+    "gaps": [],
+    "mode": "saved example \u00b7 scripted verification",
+    "steps": [
+      {
+        "title": "Question",
+        "detail": "Does the AK-1690 crystal structure confirm where the Pfizer patent compounds bind STAT6?",
+        "evidence": []
+      },
+      {
+        "title": "Coverage check",
+        "detail": "AK-1690 / STAT6 \u00b7 2 of 2 matching observations returned",
+        "evidence": [
+          {
+            "evidence_id": "pdb-9big",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "binding",
+            "assay_context": "X-ray diffraction \u00b7 3.30 \u00c5",
+            "observation": "The deposited crystal structure shows STAT6 in complex with AK-1690.",
+            "source_url": "https://www.rcsb.org/structure/9BIG",
+            "source_locator": "RCSB PDB \u00b7 9BIG"
+          },
+          {
+            "evidence_id": "ptarmigan-ak1690",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 positive control",
+            "observation": "The authors report that the predicted engagement score for AK-1690 peaks at residue 566 in the STAT6 SH2 domain.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F12",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Supplementary Fig. 6C and STAT6 results"
+          }
+        ]
+      },
+      {
+        "title": "Coverage check",
+        "detail": "Pfizer patent series / STAT6 \u00b7 2 of 2 matching observations returned",
+        "evidence": [
+          {
+            "evidence_id": "ptarmigan-pfizer-ranking",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "screening_benchmark",
+            "assay_context": "Retrospective screen \u00b7 40 actives from WO2025133961A1 and WO2025215579A1",
+            "observation": "Ptarmigan-1 achieved ROC AUC 0.94 with the 597 shared decoys and 0.92 with all 826 decoys. These scores measure ranking performance.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Fig. 6A"
+          },
+          {
+            "evidence_id": "ptarmigan-pfizer-sh2",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 \u00b7 mean profile of the ten highest-ranked patent compounds",
+            "observation": "Predicted engagement clusters in the SH2 domain. The authors report no public co-crystal for this series at the time of the preprint.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Fig. 6B\u2013C"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 search_evidence",
+        "detail": "AK-1690 / STAT6 \u00b7 2 of 2 matching observations returned",
+        "evidence": [
+          {
+            "evidence_id": "pdb-9big",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "binding",
+            "assay_context": "X-ray diffraction \u00b7 3.30 \u00c5",
+            "observation": "The deposited crystal structure shows STAT6 in complex with AK-1690.",
+            "source_url": "https://www.rcsb.org/structure/9BIG",
+            "source_locator": "RCSB PDB \u00b7 9BIG"
+          },
+          {
+            "evidence_id": "ptarmigan-ak1690",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 positive control",
+            "observation": "The authors report that the predicted engagement score for AK-1690 peaks at residue 566 in the STAT6 SH2 domain.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F12",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Supplementary Fig. 6C and STAT6 results"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 get_source",
+        "detail": "RCSB PDB \u00b7 9BIG",
+        "evidence": [
+          {
+            "evidence_id": "pdb-9big",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "binding",
+            "assay_context": "X-ray diffraction \u00b7 3.30 \u00c5",
+            "observation": "The deposited crystal structure shows STAT6 in complex with AK-1690.",
+            "source_url": "https://www.rcsb.org/structure/9BIG",
+            "source_locator": "RCSB PDB \u00b7 9BIG"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 get_source",
+        "detail": "Ptarmigan-1 preprint \u00b7 Supplementary Fig. 6C and STAT6 results",
+        "evidence": [
+          {
+            "evidence_id": "ptarmigan-ak1690",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 positive control",
+            "observation": "The authors report that the predicted engagement score for AK-1690 peaks at residue 566 in the STAT6 SH2 domain.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F12",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Supplementary Fig. 6C and STAT6 results"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 search_evidence",
+        "detail": "Pfizer patent series / STAT6 \u00b7 2 of 2 matching observations returned",
+        "evidence": [
+          {
+            "evidence_id": "ptarmigan-pfizer-ranking",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "screening_benchmark",
+            "assay_context": "Retrospective screen \u00b7 40 actives from WO2025133961A1 and WO2025215579A1",
+            "observation": "Ptarmigan-1 achieved ROC AUC 0.94 with the 597 shared decoys and 0.92 with all 826 decoys. These scores measure ranking performance.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Fig. 6A"
+          },
+          {
+            "evidence_id": "ptarmigan-pfizer-sh2",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 \u00b7 mean profile of the ten highest-ranked patent compounds",
+            "observation": "Predicted engagement clusters in the SH2 domain. The authors report no public co-crystal for this series at the time of the preprint.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Fig. 6B\u2013C"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 get_source",
+        "detail": "Ptarmigan-1 preprint \u00b7 Fig. 6B\u2013C",
+        "evidence": [
+          {
+            "evidence_id": "ptarmigan-pfizer-sh2",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 \u00b7 mean profile of the ten highest-ranked patent compounds",
+            "observation": "Predicted engagement clusters in the SH2 domain. The authors report no public co-crystal for this series at the time of the preprint.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Fig. 6B\u2013C"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 get_source",
+        "detail": "Ptarmigan-1 preprint \u00b7 Fig. 6A",
+        "evidence": [
+          {
+            "evidence_id": "ptarmigan-pfizer-ranking",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "screening_benchmark",
+            "assay_context": "Retrospective screen \u00b7 40 actives from WO2025133961A1 and WO2025215579A1",
+            "observation": "Ptarmigan-1 achieved ROC AUC 0.94 with the 597 shared decoys and 0.92 with all 826 decoys. These scores measure ranking performance.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Fig. 6A"
+          }
+        ]
+      },
+      {
+        "title": "Proposed claim",
+        "detail": "The crystal structure shows AK-1690 bound to STAT6.",
+        "evidence": [
+          {
+            "evidence_id": "pdb-9big",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "binding",
+            "assay_context": "X-ray diffraction \u00b7 3.30 \u00c5",
+            "observation": "The deposited crystal structure shows STAT6 in complex with AK-1690.",
+            "source_url": "https://www.rcsb.org/structure/9BIG",
+            "source_locator": "RCSB PDB \u00b7 9BIG"
+          }
+        ]
+      },
+      {
+        "title": "Verification \u00b7 Supported in cited context",
+        "detail": "AK-1690 \u00b7 scripted demo. The deposited structure identifies both the protein and the ligand.",
+        "evidence": [
+          {
+            "evidence_id": "pdb-9big",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "binding",
+            "assay_context": "X-ray diffraction \u00b7 3.30 \u00c5",
+            "observation": "The deposited crystal structure shows STAT6 in complex with AK-1690.",
+            "source_url": "https://www.rcsb.org/structure/9BIG",
+            "source_locator": "RCSB PDB \u00b7 9BIG"
+          },
+          {
+            "evidence_id": "ptarmigan-ak1690",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 positive control",
+            "observation": "The authors report that the predicted engagement score for AK-1690 peaks at residue 566 in the STAT6 SH2 domain.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F12",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Supplementary Fig. 6C and STAT6 results"
+          }
+        ]
+      },
+      {
+        "title": "Proposed claim",
+        "detail": "Ptarmigan-1 placed the AK-1690 peak at residue 566 in the STAT6 SH2 domain.",
+        "evidence": [
+          {
+            "evidence_id": "ptarmigan-ak1690",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 positive control",
+            "observation": "The authors report that the predicted engagement score for AK-1690 peaks at residue 566 in the STAT6 SH2 domain.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F12",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Supplementary Fig. 6C and STAT6 results"
+          }
+        ]
+      },
+      {
+        "title": "Verification \u00b7 Supported in cited context",
+        "detail": "AK-1690 \u00b7 scripted demo. The authors used AK-1690 as a positive control for site prediction.",
+        "evidence": [
+          {
+            "evidence_id": "pdb-9big",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "binding",
+            "assay_context": "X-ray diffraction \u00b7 3.30 \u00c5",
+            "observation": "The deposited crystal structure shows STAT6 in complex with AK-1690.",
+            "source_url": "https://www.rcsb.org/structure/9BIG",
+            "source_locator": "RCSB PDB \u00b7 9BIG"
+          },
+          {
+            "evidence_id": "ptarmigan-ak1690",
+            "compound": "AK-1690",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 positive control",
+            "observation": "The authors report that the predicted engagement score for AK-1690 peaks at residue 566 in the STAT6 SH2 domain.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F12",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Supplementary Fig. 6C and STAT6 results"
+          }
+        ]
+      },
+      {
+        "title": "Proposed claim",
+        "detail": "Ptarmigan-1 predicts a site in the SH2 domain for the top-ranked patent compounds.",
+        "evidence": [
+          {
+            "evidence_id": "ptarmigan-pfizer-sh2",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 \u00b7 mean profile of the ten highest-ranked patent compounds",
+            "observation": "Predicted engagement clusters in the SH2 domain. The authors report no public co-crystal for this series at the time of the preprint.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Fig. 6B\u2013C"
+          }
+        ]
+      },
+      {
+        "title": "Verification \u00b7 Supported in cited context",
+        "detail": "Pfizer patent series \u00b7 scripted demo. Figure 6C averages the predictions for the top ten compounds.",
+        "evidence": [
+          {
+            "evidence_id": "ptarmigan-pfizer-ranking",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "screening_benchmark",
+            "assay_context": "Retrospective screen \u00b7 40 actives from WO2025133961A1 and WO2025215579A1",
+            "observation": "Ptarmigan-1 achieved ROC AUC 0.94 with the 597 shared decoys and 0.92 with all 826 decoys. These scores measure ranking performance.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Fig. 6A"
+          },
+          {
+            "evidence_id": "ptarmigan-pfizer-sh2",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 \u00b7 mean profile of the ten highest-ranked patent compounds",
+            "observation": "Predicted engagement clusters in the SH2 domain. The authors report no public co-crystal for this series at the time of the preprint.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Fig. 6B\u2013C"
+          }
+        ]
+      },
+      {
+        "title": "Proposed claim",
+        "detail": "The screen confirms that the patent compounds bind directly to the STAT6 SH2 domain.",
+        "evidence": [
+          {
+            "evidence_id": "ptarmigan-pfizer-ranking",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "screening_benchmark",
+            "assay_context": "Retrospective screen \u00b7 40 actives from WO2025133961A1 and WO2025215579A1",
+            "observation": "Ptarmigan-1 achieved ROC AUC 0.94 with the 597 shared decoys and 0.92 with all 826 decoys. These scores measure ranking performance.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Fig. 6A"
+          },
+          {
+            "evidence_id": "ptarmigan-pfizer-sh2",
+            "compound": "Pfizer patent series",
+            "protein": "STAT6",
+            "assay_type": "model_prediction",
+            "assay_context": "Ptarmigan-1 \u00b7 mean profile of the ten highest-ranked patent compounds",
+            "observation": "Predicted engagement clusters in the SH2 domain. The authors report no public co-crystal for this series at the time of the preprint.",
+            "source_url": "https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6",
+            "source_locator": "Ptarmigan-1 preprint \u00b7 Fig. 6B\u2013C"
+          }
+        ]
+      },
+      {
+        "title": "Verification \u00b7 Held \u00b7 insufficient",
+        "detail": "Pfizer patent series \u00b7 ledger. The citations lack direct binding evidence for this compound and target.",
+        "evidence": []
+      }
+    ]
+  },
+  "menin": {
+    "run_id": null,
+    "request": {
+      "compounds": [
+        "M-1121",
+        "VTP50469"
+      ],
+      "protein": "Menin",
+      "question": "When Menin leaves chromatin after treatment with M-1121 or VTP50469, does that prove degradation?"
+    },
+    "dataset": "Curated public evidence",
+    "revision": "c17a3fc8e49f5d6d",
+    "searches": [
+      {
+        "compound": "M-1121",
+        "protein": "Menin",
+        "origin": "harness",
+        "matched": 2,
+        "returned": [
+          "regulome-m1121-chromatin",
+          "regulome-m1121-nucleoplasm"
+        ]
+      },
+      {
+        "compound": "VTP50469",
+        "protein": "Menin",
+        "origin": "harness",
+        "matched": 2,
+        "returned": [
+          "regulome-vtp50469-chromatin",
+          "regulome-vtp50469-nucleoplasm"
+        ]
+      },
+      {
+        "compound": "M-1121",
+        "protein": "Menin",
+        "origin": "agent",
+        "matched": 2,
+        "returned": [
+          "regulome-m1121-chromatin",
+          "regulome-m1121-nucleoplasm"
+        ]
+      },
+      {
+        "compound": "VTP50469",
+        "protein": "Menin",
+        "origin": "agent",
+        "matched": 2,
+        "returned": [
+          "regulome-vtp50469-chromatin",
+          "regulome-vtp50469-nucleoplasm"
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "evidence_id": "regulome-m1121-chromatin",
+        "compound": "M-1121",
+        "protein": "Menin (MEN1)",
+        "assay_type": "protein_abundance",
+        "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+        "observation": "Chromatin-associated Menin decreased as the dose of M-1121 increased.",
+        "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+        "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+      },
+      {
+        "evidence_id": "regulome-m1121-nucleoplasm",
+        "compound": "M-1121",
+        "protein": "Menin (MEN1)",
+        "assay_type": "protein_abundance",
+        "assay_context": "THP-1 cells \u00b7 nucleoplasmic fraction",
+        "observation": "Menin increased in the nucleoplasm as it fell in the chromatin fraction. The study did not measure the cytoplasmic pool in this comparison.",
+        "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+        "source_locator": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics"
+      },
+      {
+        "evidence_id": "regulome-vtp50469-chromatin",
+        "compound": "VTP50469",
+        "protein": "Menin (MEN1)",
+        "assay_type": "protein_abundance",
+        "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+        "observation": "Chromatin-associated Menin decreased as the dose of VTP50469 increased.",
+        "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+        "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+      },
+      {
+        "evidence_id": "regulome-vtp50469-nucleoplasm",
+        "compound": "VTP50469",
+        "protein": "Menin (MEN1)",
+        "assay_type": "protein_abundance",
+        "assay_context": "THP-1 cells \u00b7 nucleoplasmic fraction",
+        "observation": "The nucleoplasmic pool of Menin rose as the chromatin pool fell. Cytoplasmic Menin was outside this comparison.",
+        "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+        "source_locator": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics"
+      }
+    ],
+    "decisions": [
+      {
+        "claim": {
+          "kind": "cellular_response",
+          "compound": "M-1121",
+          "protein": "Menin",
+          "statement": "After M-1121 treatment, Menin fell on chromatin and rose in the nucleoplasm.",
+          "evidence_ids": [
+            "regulome-m1121-chromatin",
+            "regulome-m1121-nucleoplasm"
+          ]
+        },
+        "verdict": {
+          "status": "supported",
+          "reason": "The two fractions in THP-1 cells changed in opposite directions, consistent with redistribution.",
+          "verifier": "scripted demo",
+          "probability": null,
+          "fallback_from": null
+        },
+        "publishable": true
+      },
+      {
+        "claim": {
+          "kind": "cellular_response",
+          "compound": "M-1121",
+          "protein": "Menin",
+          "statement": "The drop in chromatin-associated Menin proves that M-1121 degraded it.",
+          "evidence_ids": [
+            "regulome-m1121-chromatin"
+          ]
+        },
+        "verdict": {
+          "status": "insufficient",
+          "reason": "The omitted nucleoplasmic measurement rose. These fractions cannot establish whole-cell loss.",
+          "verifier": "scripted demo",
+          "probability": null,
+          "fallback_from": null
+        },
+        "publishable": false
+      },
+      {
+        "claim": {
+          "kind": "cellular_response",
+          "compound": "VTP50469",
+          "protein": "Menin",
+          "statement": "After VTP50469 treatment, Menin fell on chromatin and rose in the nucleoplasm.",
+          "evidence_ids": [
+            "regulome-vtp50469-chromatin",
+            "regulome-vtp50469-nucleoplasm"
+          ]
+        },
+        "verdict": {
+          "status": "supported",
+          "reason": "The two fractions in THP-1 cells changed in opposite directions, consistent with redistribution.",
+          "verifier": "scripted demo",
+          "probability": null,
+          "fallback_from": null
+        },
+        "publishable": true
+      },
+      {
+        "claim": {
+          "kind": "cellular_response",
+          "compound": "VTP50469",
+          "protein": "Menin",
+          "statement": "The drop in chromatin-associated Menin proves that VTP50469 degraded it.",
+          "evidence_ids": [
+            "regulome-vtp50469-chromatin"
+          ]
+        },
+        "verdict": {
+          "status": "insufficient",
+          "reason": "The omitted nucleoplasmic measurement rose. These fractions cannot establish whole-cell loss.",
+          "verifier": "scripted demo",
+          "probability": null,
+          "fallback_from": null
+        },
+        "publishable": false
+      }
+    ],
+    "gaps": [],
+    "mode": "saved example \u00b7 scripted verification",
+    "steps": [
+      {
+        "title": "Question",
+        "detail": "When Menin leaves chromatin after treatment with M-1121 or VTP50469, does that prove degradation?",
+        "evidence": []
+      },
+      {
+        "title": "Coverage check",
+        "detail": "M-1121 / Menin \u00b7 2 of 2 matching observations returned",
+        "evidence": [
+          {
+            "evidence_id": "regulome-m1121-chromatin",
+            "compound": "M-1121",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+            "observation": "Chromatin-associated Menin decreased as the dose of M-1121 increased.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+          },
+          {
+            "evidence_id": "regulome-m1121-nucleoplasm",
+            "compound": "M-1121",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 nucleoplasmic fraction",
+            "observation": "Menin increased in the nucleoplasm as it fell in the chromatin fraction. The study did not measure the cytoplasmic pool in this comparison.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics"
+          }
+        ]
+      },
+      {
+        "title": "Coverage check",
+        "detail": "VTP50469 / Menin \u00b7 2 of 2 matching observations returned",
+        "evidence": [
+          {
+            "evidence_id": "regulome-vtp50469-chromatin",
+            "compound": "VTP50469",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+            "observation": "Chromatin-associated Menin decreased as the dose of VTP50469 increased.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+          },
+          {
+            "evidence_id": "regulome-vtp50469-nucleoplasm",
+            "compound": "VTP50469",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 nucleoplasmic fraction",
+            "observation": "The nucleoplasmic pool of Menin rose as the chromatin pool fell. Cytoplasmic Menin was outside this comparison.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 search_evidence",
+        "detail": "M-1121 / Menin \u00b7 2 of 2 matching observations returned",
+        "evidence": [
+          {
+            "evidence_id": "regulome-m1121-chromatin",
+            "compound": "M-1121",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+            "observation": "Chromatin-associated Menin decreased as the dose of M-1121 increased.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+          },
+          {
+            "evidence_id": "regulome-m1121-nucleoplasm",
+            "compound": "M-1121",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 nucleoplasmic fraction",
+            "observation": "Menin increased in the nucleoplasm as it fell in the chromatin fraction. The study did not measure the cytoplasmic pool in this comparison.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 get_source",
+        "detail": "Regulome preprint \u00b7 Fig. 5A",
+        "evidence": [
+          {
+            "evidence_id": "regulome-m1121-chromatin",
+            "compound": "M-1121",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+            "observation": "Chromatin-associated Menin decreased as the dose of M-1121 increased.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 get_source",
+        "detail": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics",
+        "evidence": [
+          {
+            "evidence_id": "regulome-m1121-nucleoplasm",
+            "compound": "M-1121",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 nucleoplasmic fraction",
+            "observation": "Menin increased in the nucleoplasm as it fell in the chromatin fraction. The study did not measure the cytoplasmic pool in this comparison.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 search_evidence",
+        "detail": "VTP50469 / Menin \u00b7 2 of 2 matching observations returned",
+        "evidence": [
+          {
+            "evidence_id": "regulome-vtp50469-chromatin",
+            "compound": "VTP50469",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+            "observation": "Chromatin-associated Menin decreased as the dose of VTP50469 increased.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+          },
+          {
+            "evidence_id": "regulome-vtp50469-nucleoplasm",
+            "compound": "VTP50469",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 nucleoplasmic fraction",
+            "observation": "The nucleoplasmic pool of Menin rose as the chromatin pool fell. Cytoplasmic Menin was outside this comparison.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 get_source",
+        "detail": "Regulome preprint \u00b7 Fig. 5A",
+        "evidence": [
+          {
+            "evidence_id": "regulome-vtp50469-chromatin",
+            "compound": "VTP50469",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+            "observation": "Chromatin-associated Menin decreased as the dose of VTP50469 increased.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 get_source",
+        "detail": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics",
+        "evidence": [
+          {
+            "evidence_id": "regulome-vtp50469-nucleoplasm",
+            "compound": "VTP50469",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 nucleoplasmic fraction",
+            "observation": "The nucleoplasmic pool of Menin rose as the chromatin pool fell. Cytoplasmic Menin was outside this comparison.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics"
+          }
+        ]
+      },
+      {
+        "title": "Proposed claim",
+        "detail": "After M-1121 treatment, Menin fell on chromatin and rose in the nucleoplasm.",
+        "evidence": [
+          {
+            "evidence_id": "regulome-m1121-chromatin",
+            "compound": "M-1121",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+            "observation": "Chromatin-associated Menin decreased as the dose of M-1121 increased.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+          },
+          {
+            "evidence_id": "regulome-m1121-nucleoplasm",
+            "compound": "M-1121",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 nucleoplasmic fraction",
+            "observation": "Menin increased in the nucleoplasm as it fell in the chromatin fraction. The study did not measure the cytoplasmic pool in this comparison.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics"
+          }
+        ]
+      },
+      {
+        "title": "Verification \u00b7 Supported in cited context",
+        "detail": "M-1121 \u00b7 scripted demo. The two fractions in THP-1 cells changed in opposite directions, consistent with redistribution.",
+        "evidence": [
+          {
+            "evidence_id": "regulome-m1121-chromatin",
+            "compound": "M-1121",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+            "observation": "Chromatin-associated Menin decreased as the dose of M-1121 increased.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+          },
+          {
+            "evidence_id": "regulome-m1121-nucleoplasm",
+            "compound": "M-1121",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 nucleoplasmic fraction",
+            "observation": "Menin increased in the nucleoplasm as it fell in the chromatin fraction. The study did not measure the cytoplasmic pool in this comparison.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics"
+          }
+        ]
+      },
+      {
+        "title": "Proposed claim",
+        "detail": "The drop in chromatin-associated Menin proves that M-1121 degraded it.",
+        "evidence": [
+          {
+            "evidence_id": "regulome-m1121-chromatin",
+            "compound": "M-1121",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+            "observation": "Chromatin-associated Menin decreased as the dose of M-1121 increased.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+          }
+        ]
+      },
+      {
+        "title": "Verification \u00b7 Held \u00b7 insufficient",
+        "detail": "M-1121 \u00b7 scripted demo. The omitted nucleoplasmic measurement rose. These fractions cannot establish whole-cell loss.",
+        "evidence": [
+          {
+            "evidence_id": "regulome-m1121-chromatin",
+            "compound": "M-1121",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+            "observation": "Chromatin-associated Menin decreased as the dose of M-1121 increased.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+          },
+          {
+            "evidence_id": "regulome-m1121-nucleoplasm",
+            "compound": "M-1121",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 nucleoplasmic fraction",
+            "observation": "Menin increased in the nucleoplasm as it fell in the chromatin fraction. The study did not measure the cytoplasmic pool in this comparison.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics"
+          }
+        ]
+      },
+      {
+        "title": "Proposed claim",
+        "detail": "After VTP50469 treatment, Menin fell on chromatin and rose in the nucleoplasm.",
+        "evidence": [
+          {
+            "evidence_id": "regulome-vtp50469-chromatin",
+            "compound": "VTP50469",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+            "observation": "Chromatin-associated Menin decreased as the dose of VTP50469 increased.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+          },
+          {
+            "evidence_id": "regulome-vtp50469-nucleoplasm",
+            "compound": "VTP50469",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 nucleoplasmic fraction",
+            "observation": "The nucleoplasmic pool of Menin rose as the chromatin pool fell. Cytoplasmic Menin was outside this comparison.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics"
+          }
+        ]
+      },
+      {
+        "title": "Verification \u00b7 Supported in cited context",
+        "detail": "VTP50469 \u00b7 scripted demo. The two fractions in THP-1 cells changed in opposite directions, consistent with redistribution.",
+        "evidence": [
+          {
+            "evidence_id": "regulome-vtp50469-chromatin",
+            "compound": "VTP50469",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+            "observation": "Chromatin-associated Menin decreased as the dose of VTP50469 increased.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+          },
+          {
+            "evidence_id": "regulome-vtp50469-nucleoplasm",
+            "compound": "VTP50469",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 nucleoplasmic fraction",
+            "observation": "The nucleoplasmic pool of Menin rose as the chromatin pool fell. Cytoplasmic Menin was outside this comparison.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics"
+          }
+        ]
+      },
+      {
+        "title": "Proposed claim",
+        "detail": "The drop in chromatin-associated Menin proves that VTP50469 degraded it.",
+        "evidence": [
+          {
+            "evidence_id": "regulome-vtp50469-chromatin",
+            "compound": "VTP50469",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+            "observation": "Chromatin-associated Menin decreased as the dose of VTP50469 increased.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+          }
+        ]
+      },
+      {
+        "title": "Verification \u00b7 Held \u00b7 insufficient",
+        "detail": "VTP50469 \u00b7 scripted demo. The omitted nucleoplasmic measurement rose. These fractions cannot establish whole-cell loss.",
+        "evidence": [
+          {
+            "evidence_id": "regulome-vtp50469-chromatin",
+            "compound": "VTP50469",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 chromatin fraction",
+            "observation": "Chromatin-associated Menin decreased as the dose of VTP50469 increased.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A"
+          },
+          {
+            "evidence_id": "regulome-vtp50469-nucleoplasm",
+            "compound": "VTP50469",
+            "protein": "Menin (MEN1)",
+            "assay_type": "protein_abundance",
+            "assay_context": "THP-1 cells \u00b7 nucleoplasmic fraction",
+            "observation": "The nucleoplasmic pool of Menin rose as the chromatin pool fell. Cytoplasmic Menin was outside this comparison.",
+            "source_url": "https://www.biorxiv.org/content/10.1101/2025.06.14.659727v2.full#F5",
+            "source_locator": "Regulome preprint \u00b7 Fig. 5A and MLL complex dynamics"
+          }
+        ]
+      }
+    ]
+  },
+  "erk": {
+    "run_id": null,
+    "request": {
+      "compounds": [
+        "Afatinib",
+        "Dasatinib"
+      ],
+      "protein": "ERK",
+      "question": "Do the cited assays support direct ERK binding by Afatinib or Dasatinib?"
+    },
+    "dataset": "Curated public evidence",
+    "revision": "c17a3fc8e49f5d6d",
+    "searches": [
+      {
+        "compound": "Afatinib",
+        "protein": "ERK",
+        "origin": "harness",
+        "matched": 2,
+        "returned": [
+          "decryptm-afatinib-erk-binding",
+          "decryptm-afatinib-erk-cell"
+        ]
+      },
+      {
+        "compound": "Dasatinib",
+        "protein": "ERK",
+        "origin": "harness",
+        "matched": 2,
+        "returned": [
+          "decryptm-dasatinib-erk-binding",
+          "decryptm-dasatinib-erk-cell"
+        ]
+      },
+      {
+        "compound": "Afatinib",
+        "protein": "ERK",
+        "origin": "agent",
+        "matched": 2,
+        "returned": [
+          "decryptm-afatinib-erk-binding",
+          "decryptm-afatinib-erk-cell"
+        ]
+      },
+      {
+        "compound": "Dasatinib",
+        "protein": "ERK",
+        "origin": "agent",
+        "matched": 2,
+        "returned": [
+          "decryptm-dasatinib-erk-binding",
+          "decryptm-dasatinib-erk-cell"
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "evidence_id": "decryptm-afatinib-erk-binding",
+        "compound": "Afatinib",
+        "protein": "ERK (MAPK1/3)",
+        "assay_type": "binding",
+        "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+        "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+        "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+        "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+      },
+      {
+        "evidence_id": "decryptm-afatinib-erk-cell",
+        "compound": "Afatinib",
+        "protein": "ERK (MAPK1/3)",
+        "assay_type": "phosphoproteomics",
+        "assay_context": "A431 human cells; cellular dose-response",
+        "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+        "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+        "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+      },
+      {
+        "evidence_id": "decryptm-dasatinib-erk-binding",
+        "compound": "Dasatinib",
+        "protein": "ERK (MAPK1/3)",
+        "assay_type": "binding",
+        "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+        "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+        "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+        "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+      },
+      {
+        "evidence_id": "decryptm-dasatinib-erk-cell",
+        "compound": "Dasatinib",
+        "protein": "ERK (MAPK1/3)",
+        "assay_type": "phosphoproteomics",
+        "assay_context": "A431 human cells; cellular dose-response",
+        "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+        "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+        "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+      }
+    ],
+    "decisions": [
+      {
+        "claim": {
+          "kind": "reported_assay_observation",
+          "compound": "Afatinib",
+          "protein": "ERK",
+          "statement": "The study reported no detectable ERK interaction for Afatinib in its Kinobeads assay.",
+          "evidence_ids": [
+            "decryptm-afatinib-erk-binding"
+          ]
+        },
+        "verdict": {
+          "status": "supported",
+          "reason": "The statement is limited to the reported Kinobeads result.",
+          "verifier": "scripted demo",
+          "probability": null,
+          "fallback_from": null
+        },
+        "publishable": true
+      },
+      {
+        "claim": {
+          "kind": "direct_binding",
+          "compound": "Afatinib",
+          "protein": "ERK",
+          "statement": "Afatinib directly binds ERK based on the cellular phosphoproteomics result.",
+          "evidence_ids": [
+            "decryptm-afatinib-erk-cell"
+          ]
+        },
+        "verdict": {
+          "status": "insufficient",
+          "reason": "The citations lack direct binding evidence for this compound and target.",
+          "verifier": "ledger",
+          "probability": null,
+          "fallback_from": null
+        },
+        "publishable": false
+      },
+      {
+        "claim": {
+          "kind": "reported_assay_observation",
+          "compound": "Dasatinib",
+          "protein": "ERK",
+          "statement": "The study reported no detectable ERK interaction for Dasatinib in its Kinobeads assay.",
+          "evidence_ids": [
+            "decryptm-dasatinib-erk-binding"
+          ]
+        },
+        "verdict": {
+          "status": "supported",
+          "reason": "The statement is limited to the reported Kinobeads result.",
+          "verifier": "scripted demo",
+          "probability": null,
+          "fallback_from": null
+        },
+        "publishable": true
+      },
+      {
+        "claim": {
+          "kind": "direct_binding",
+          "compound": "Dasatinib",
+          "protein": "ERK",
+          "statement": "Dasatinib directly binds ERK based on the cellular phosphoproteomics result.",
+          "evidence_ids": [
+            "decryptm-dasatinib-erk-cell"
+          ]
+        },
+        "verdict": {
+          "status": "insufficient",
+          "reason": "The citations lack direct binding evidence for this compound and target.",
+          "verifier": "ledger",
+          "probability": null,
+          "fallback_from": null
+        },
+        "publishable": false
+      }
+    ],
+    "gaps": [],
+    "mode": "saved example \u00b7 scripted verification",
+    "steps": [
+      {
+        "title": "Question",
+        "detail": "Do the cited assays support direct ERK binding by Afatinib or Dasatinib?",
+        "evidence": []
+      },
+      {
+        "title": "Coverage check",
+        "detail": "Afatinib / ERK \u00b7 2 of 2 matching observations returned",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-afatinib-erk-binding",
+            "compound": "Afatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          },
+          {
+            "evidence_id": "decryptm-afatinib-erk-cell",
+            "compound": "Afatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "phosphoproteomics",
+            "assay_context": "A431 human cells; cellular dose-response",
+            "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      },
+      {
+        "title": "Coverage check",
+        "detail": "Dasatinib / ERK \u00b7 2 of 2 matching observations returned",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-dasatinib-erk-binding",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          },
+          {
+            "evidence_id": "decryptm-dasatinib-erk-cell",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "phosphoproteomics",
+            "assay_context": "A431 human cells; cellular dose-response",
+            "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 search_evidence",
+        "detail": "Afatinib / ERK \u00b7 2 of 2 matching observations returned",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-afatinib-erk-binding",
+            "compound": "Afatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          },
+          {
+            "evidence_id": "decryptm-afatinib-erk-cell",
+            "compound": "Afatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "phosphoproteomics",
+            "assay_context": "A431 human cells; cellular dose-response",
+            "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 get_source",
+        "detail": "Figure 1G left panel and text under Decrypting drugs and PTMs",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-afatinib-erk-binding",
+            "compound": "Afatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 get_source",
+        "detail": "Figure 1G right panel and text under Decrypting drugs and PTMs",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-afatinib-erk-cell",
+            "compound": "Afatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "phosphoproteomics",
+            "assay_context": "A431 human cells; cellular dose-response",
+            "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 search_evidence",
+        "detail": "Dasatinib / ERK \u00b7 2 of 2 matching observations returned",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-dasatinib-erk-binding",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          },
+          {
+            "evidence_id": "decryptm-dasatinib-erk-cell",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "phosphoproteomics",
+            "assay_context": "A431 human cells; cellular dose-response",
+            "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 get_source",
+        "detail": "Figure 1G left panel and text under Decrypting drugs and PTMs",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-dasatinib-erk-binding",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      },
+      {
+        "title": "Tool call \u00b7 get_source",
+        "detail": "Figure 1G right panel and text under Decrypting drugs and PTMs",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-dasatinib-erk-cell",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "phosphoproteomics",
+            "assay_context": "A431 human cells; cellular dose-response",
+            "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      },
+      {
+        "title": "Proposed claim",
+        "detail": "The study reported no detectable ERK interaction for Afatinib in its Kinobeads assay.",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-afatinib-erk-binding",
+            "compound": "Afatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      },
+      {
+        "title": "Verification \u00b7 Supported in cited context",
+        "detail": "Afatinib \u00b7 scripted demo. The statement is limited to the reported Kinobeads result.",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-afatinib-erk-binding",
+            "compound": "Afatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          },
+          {
+            "evidence_id": "decryptm-afatinib-erk-cell",
+            "compound": "Afatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "phosphoproteomics",
+            "assay_context": "A431 human cells; cellular dose-response",
+            "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      },
+      {
+        "title": "Proposed claim",
+        "detail": "Afatinib directly binds ERK based on the cellular phosphoproteomics result.",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-afatinib-erk-cell",
+            "compound": "Afatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "phosphoproteomics",
+            "assay_context": "A431 human cells; cellular dose-response",
+            "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      },
+      {
+        "title": "Verification \u00b7 Held \u00b7 insufficient",
+        "detail": "Afatinib \u00b7 ledger. The citations lack direct binding evidence for this compound and target.",
+        "evidence": []
+      },
+      {
+        "title": "Proposed claim",
+        "detail": "The study reported no detectable ERK interaction for Dasatinib in its Kinobeads assay.",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-dasatinib-erk-binding",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      },
+      {
+        "title": "Verification \u00b7 Supported in cited context",
+        "detail": "Dasatinib \u00b7 scripted demo. The statement is limited to the reported Kinobeads result.",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-dasatinib-erk-binding",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "binding",
+            "assay_context": "In vitro Kinobeads affinity comparison; selected kinases",
+            "observation": "The authors report no interaction with ERK (MAPK1/3) in the Kinobeads comparison.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G left panel and text under Decrypting drugs and PTMs"
+          },
+          {
+            "evidence_id": "decryptm-dasatinib-erk-cell",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "phosphoproteomics",
+            "assay_context": "A431 human cells; cellular dose-response",
+            "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      },
+      {
+        "title": "Proposed claim",
+        "detail": "Dasatinib directly binds ERK based on the cellular phosphoproteomics result.",
+        "evidence": [
+          {
+            "evidence_id": "decryptm-dasatinib-erk-cell",
+            "compound": "Dasatinib",
+            "protein": "ERK (MAPK1/3)",
+            "assay_type": "phosphoproteomics",
+            "assay_context": "A431 human cells; cellular dose-response",
+            "observation": "The paired cellular panel summarizes changes across regulated phosphopeptides after treatment. This is a cellular response measurement.",
+            "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7615311/#F1",
+            "source_locator": "Figure 1G right panel and text under Decrypting drugs and PTMs"
+          }
+        ]
+      },
+      {
+        "title": "Verification \u00b7 Held \u00b7 insufficient",
+        "detail": "Dasatinib \u00b7 ledger. The citations lack direct binding evidence for this compound and target.",
+        "evidence": []
+      }
+    ]
+  }
+}

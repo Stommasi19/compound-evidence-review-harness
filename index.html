@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compound Evidence Review</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./review.js" defer></script>
+</head>
+<body>
+  <header class="top"><div class="shell brand">Compound Evidence Review <a href="./agent.html">Replay Codex runs →</a></div></header>
+  <main class="shell">
+    <nav id="examples" aria-label="Paper examples" hidden></nav>
+    <header class="intro">
+      <p id="mode" class="eyebrow">Loading review</p>
+      <h1 id="title">Compound evidence</h1>
+      <div id="answer" hidden></div>
+      <p id="dataset" class="quiet"></p>
+    </header>
+    <p id="message" role="status"></p>
+    <details id="live-controls" hidden>
+      <summary>Run a review with the configured model</summary>
+      <form id="review-form">
+        <label>Compound <input name="compound" required maxlength="100"></label>
+        <label>Second compound <input name="second" maxlength="100"></label>
+        <label>Protein or group <input name="protein" required maxlength="100"></label>
+        <label class="wide">Question <input name="question" required maxlength="500"></label>
+        <button type="submit">Run review</button>
+      </form>
+    </details>
+    <section class="trace" aria-labelledby="trace-title">
+      <div class="trace-heading">
+        <h2 id="trace-title"><button type="button" id="toggle-steps" aria-controls="steps" aria-expanded="false">Review process</button></h2>
+        <button id="replay" type="button" hidden>Replay steps</button>
+      </div>
+      <ol id="steps" class="steps" hidden></ol>
+      <dialog id="walkthrough" aria-labelledby="step-title">
+        <header>
+          <span id="case-name"></span>
+          <button type="button" id="close-replay">Close</button>
+        </header>
+        <progress id="step-progress" aria-label="Review progress"></progress>
+        <div class="step-body" aria-live="polite">
+          <p class="eyebrow" id="step-mode"></p>
+          <h2 id="step-title"></h2>
+          <div id="step-content"></div>
+        </div>
+        <footer>
+          <button type="button" id="previous-step">Previous</button>
+          <span id="step-number"></span>
+          <button type="button" id="next-step" autofocus>Next step</button>
+        </footer>
+      </dialog>
+    </section>
+    <section id="comparison" class="comparison" aria-label="Compound comparison"></section>
+    <section id="gaps" class="gaps" hidden aria-label="Evidence gaps"></section>
+  </main>
+</body>
+</html>

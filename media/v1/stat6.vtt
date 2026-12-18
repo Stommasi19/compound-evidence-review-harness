@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:10.350
+Codex cited a real STAT6 structure, but could it
+establish where Pfizer’s compounds bind?
+
+2
+00:00:10.350 --> 00:00:21.350
+The MCP server looks up evidence in SQLite by both
+compound and target.
+
+3
+00:00:21.350 --> 00:00:32.350
+The ledger catches the wrong compound before the claim
+reaches the model verifier.
+
+4
+00:00:32.350 --> 00:00:44.350
+A separate verifier sees both Pfizer records and supports
+a narrower claim about a mean prediction.
+
+5
+00:00:44.350 --> 00:00:54.350
+The same structure supports direct binding when the claim
+names AK-1690.
+
+6
+00:00:54.350 --> 00:01:05.350
+In a separate investigation, a reviewer asks whether the
+mean describes every compound.
+
+7
+00:01:05.350 --> 00:01:17.350
+The reviewer rechecks one finding, and SQLite keeps both
+versions of the explanation.
+
+8
+00:01:17.350 --> 00:01:28.350
+Back in the first run, the agent credits the verifier for
+a decision the ledger made.

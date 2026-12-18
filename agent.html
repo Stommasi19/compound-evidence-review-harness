@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recorded Codex runs · Compound Evidence Review</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./agent.js" defer></script>
+</head>
+<body>
+  <header class="top"><div class="shell brand">Compound Evidence Review <a href="./index.html">Paper examples →</a></div></header>
+  <main class="shell recording">
+    <nav id="runs" aria-label="Recordings">
+      <a href="#stat6">STAT6</a>
+      <a href="#dasatinib">Dasatinib</a>
+      <a href="#km12">KM12</a>
+      <button id="open">Open local transcript</button>
+      <input type="file" hidden accept=".json" id="file">
+    </nav>
+    <p role="status" id="message">Loading recording…</p>
+    <section id="session" hidden>
+      <p class="eyebrow" id="origin"></p>
+      <h1 id="question"></h1>
+      <div class="recording-summary">
+        <span class="quiet" id="metadata"></span>
+        <button id="held" hidden>First held claim</button>
+        <button id="final">Final answer</button>
+      </div>
+      <div class="player">
+        <nav id="timeline" aria-label="Steps"></nav>
+        <section class="card" aria-label="Recorded step">
+          <div class="brand">
+            <button id="back">Previous</button><span class="quiet" id="position"></span><button id="next">Next</button>
+          </div>
+          <div id="step" aria-live="polite"></div>
+        </section>
+      </div>
+      <details><summary>Agent and verifier instructions</summary><div id="instructions"></div></details>
+      <a id="raw">View recorded JSON</a>
+    </section>
+  </main>
+</body>
+</html>
