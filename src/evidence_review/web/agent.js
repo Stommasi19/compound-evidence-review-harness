@@ -26,7 +26,29 @@ function callView({tool, arguments: args, result}) {
   panel.append(node("p", tool, "eyebrow"));
   if (result.error) {
     panel.append(node("p", result.error, "status"));
-  } else if (tool === "get_source" && result.record) {
+  } else if (tool === "search_literature") {
+    panel.append(node("h2", args.query));
+    if (result.gap) panel.append(node("p", result.gap, "status"));
+    else panel.append(node("p", result.papers.length + " of " + result.matched +
+      " Europe PMC hits · Open a passage before citing a paper.", "quiet"));
+    for (const paper of result.papers) {
+      const entry = node("article", "", "entry");
+      const link = node("a", paper.title);
+      link.href = "https://europepmc.org/article/" + paper.paper_id.split(":").map(encodeURIComponent).join("/");
+      link.rel = "noopener noreferrer";
+      link.target = "_blank";
+      entry.append(link, node("p", [paper.paper_id, paper.pmcid, paper.doi, paper.retrieved_at].filter(Boolean).join(" · "), "quiet"));
+      panel.append(entry);
+    }
+  } else if (tool === "get_paper") {
+    panel.append(node("h2", result.paper_id),
+      node("p", result.passages.length + " of " + result.total_passages + " passages on this page", "quiet"));
+    if (result.gap) panel.append(node("p", result.gap, "status"));
+    for (const passage of result.passages) {
+      panel.append(node("h3", passage.scope + " · " + passage.section), node("p", passage.text),
+        node("p", passage.passage_id + " · " + passage.retrieved_at, "quiet"));
+    }
+  } else if ((tool === "get_source" || tool === "extract_evidence") && result.record) {
     panel.append(node("h2", result.record.compound + " / " + result.record.protein), source(result.record));
   } else if (tool === "search_evidence") {
     panel.append(node("h2", args.compound + " / " + args.protein),
@@ -57,6 +79,14 @@ function render(run, key) {
   const answer = document.createElement("div");
   answer.append(node("p", "Agent answer", "eyebrow"), node("p", run.answer, "prose"),
     node("p", "Verdicts apply to individual claims. The agent wrote this summary.", "quiet"));
+  const checks = run.calls.filter(call => call.tool === "verify_claim" && call.result.status);
+  if (checks.length) {
+    answer.append(node("h3", "Checked claims"));
+    for (const {arguments: args, result} of checks) {
+      answer.append(node("p", args.statement),
+        node("p", result.status.toUpperCase() + " · " + result.verifier, result.publishable ? "supported" : "status"));
+    }
+  }
   steps.push({label: "Final answer", panel: answer});
 
   const timeline = byId("timeline");
@@ -80,7 +110,8 @@ function render(run, key) {
     const call = run.calls[i];
     if (call) {
       const {arguments: args, result} = call;
-      const detail = result.status ? result.status + " · " + result.verifier : args.evidence_id || args.compound;
+      const detail = result.status ? result.status + " · " + result.verifier
+        : args.evidence_id || args.compound || args.query || args.paper_id;
       button.append(node("small", result.error ? "Failed call" : detail));
     }
     button.onclick = () => show(i);
