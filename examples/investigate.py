@@ -10,7 +10,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
 from evidence_review.config import recorder_repository
-from evidence_review.contracts import Claim, ReviewInput, Verdict
+from evidence_review.contracts import QUESTION, Claim, ReviewInput, Verdict
 from evidence_review.europe_pmc import Paper, Passage
 from evidence_review.investigations import Challenge, Finding, Investigations, Revision, comparison
 from evidence_review.ledger import Ledger, evaluate
@@ -81,7 +81,7 @@ def validate_check(finding: Finding, repo: LiteratureRepository) -> None:
         raise ValueError("Verification context differs from the matching evidence.")
     checked = evaluate(finding.claim, ledger, RecordedVerifier(finding.verdict))
     expected_verifier = "Codex" if ledger.verifier_calls else "ledger"
-    if finding.verdict.verifier != expected_verifier or checked.status != finding.verdict.status:
+    if finding.verdict.verifier != expected_verifier or checked != finding.verdict:
         raise ValueError("Recorded verdict conflicts with the ledger.")
 
 
@@ -109,8 +109,10 @@ def initial_revision(run: dict, assumptions: list[str]) -> Revision:
 
 def _import_calls(run: dict, assumptions: list[str], repo: LiteratureRepository) -> Revision:
     literature = RecordedLiterature()
-    initial = Revision(question=run["question"], assumptions=assumptions, dataset_revision=repo.revision,
-                       dataset=run.get("dataset", "public"), evidence={}, findings={})
+    search_totals = {}
+    retrieved = {}
+    initial = Revision(question=QUESTION.validate_python(run["question"]), assumptions=assumptions,
+                       dataset_revision=repo.revision, dataset=run.get("dataset", "public"), evidence={}, findings={})
     for call in run["calls"]:
         tool, args, result = call["tool"], call["arguments"], call["result"]
         if tool in LITERATURE_TOOLS:
@@ -133,11 +135,10 @@ def _import_calls(run: dict, assumptions: list[str], repo: LiteratureRepository)
         elif tool == "search_evidence":
             validate_search(repo, args, result)
             rows = result["records"]
+            key = pair_key(args["compound"], args["protein"])
             pair = f"{args['compound']} / {args['protein']}"
-            if not rows:
-                initial.gaps.append(f"No records for {pair} at lookup time. Check the names or provide a source.")
-            elif result["matched"] > len(rows):
-                initial.gaps.append(f"Incomplete retrieval for {pair}. Review the remaining records.")
+            search_totals[key] = pair, result["matched"]
+            retrieved.setdefault(key, set()).update(row["evidence_id"] for row in rows)
         elif tool == "verify_claim":
             rows = result["evidence"]
         else:
@@ -160,6 +161,11 @@ def _import_calls(run: dict, assumptions: list[str], repo: LiteratureRepository)
             )
             validate_check(finding, repo)
             initial.findings[f"C{len(initial.findings) + 1}"] = finding
+    for key, (pair, total) in search_totals.items():
+        if total == 0:
+            initial.gaps.append(f"No records for {pair} at lookup time. Check the names or provide a source.")
+        elif len(retrieved[key]) < total:
+            initial.gaps.append(f"Incomplete retrieval for {pair}. Review the remaining records.")
     for paper_id, total in literature.totals.items():
         seen = sum(p.paper_id == paper_id for p in literature.passages.values())
         if seen < total:
@@ -285,7 +291,8 @@ def main():
             if args.recording:
                 run = json.loads(args.recording.read_text())
             else:
-                run = capture(args.question, approved_queries(args), dataset=args.dataset)
+                question = QUESTION.validate_python(args.question)
+                run = capture(question, approved_queries(args), dataset=args.dataset)
             saved = store.start(initial_revision(run, args.assume))
             print(describe(saved))
         elif args.command == "show":

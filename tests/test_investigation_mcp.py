@@ -1,3 +1,4 @@
+import io
 import json
 from pathlib import Path
 import tempfile
@@ -7,7 +8,7 @@ from unittest.mock import patch
 from evidence_review.config import PACKAGE
 from evidence_review.contracts import Verdict
 from evidence_review.investigations import Investigations
-from examples.investigate import describe, initial_revision, investigation_server
+from examples.investigate import describe, initial_revision, investigation_server, main
 
 
 def recording():
@@ -41,6 +42,30 @@ class RecordingTests(unittest.TestCase):
                         initial_revision(run, [])
             verifier.assert_not_called()
 
+    def test_replay_rejects_edits_to_deterministic_ledger_verdicts(self):
+        for field, value in (("reason", "All cited measurements verify the claim."),
+                             ("probability", 1), ("fallback_from", "Codex")):
+            with self.subTest(field=field):
+                run = recording()
+                check = next(c for c in run["calls"] if c["result"].get("verifier") == "ledger")
+                check["result"][field] = value
+                with self.assertRaisesRegex(ValueError, "conflicts with the ledger"):
+                    initial_revision(run, [])
+
+    def test_empty_page_distinguishes_skipped_matches_from_completed_search(self):
+        run = recording()
+        first = run["calls"][0]
+        empty = {"tool": "search_evidence", "arguments": {**first["arguments"], "offset": 2},
+                 "result": {"matched": 2, "records": []}}
+        run["calls"] = [empty]
+        gaps = initial_revision(run, []).gaps
+        self.assertFalse(any("No records" in gap for gap in gaps))
+        self.assertTrue(any("Incomplete retrieval for AK-1690" in gap for gap in gaps))
+        run["calls"] = [first, empty]
+        saved = initial_revision(run, [])
+        self.assertEqual(len(saved.evidence), 2)
+        self.assertFalse(any("AK-1690" in gap for gap in saved.gaps))
+
     def test_replay_rejects_missing_context_even_without_a_recorded_search(self):
         run = recording()
         check = next(c for c in run["calls"] if c["result"].get("publishable")
@@ -66,6 +91,20 @@ class RecordingTests(unittest.TestCase):
                 next(c for c in run["calls"] if c["tool"] == tool)[section][field] = value
                 with self.assertRaises(ValueError):
                     initial_revision(run, [])
+
+    def test_invalid_live_question_is_rejected_before_codex_capture(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("examples.investigate.capture") as capture:
+            args = ["investigate", "--db", str(Path(tmp) / "review.db"), "start", "--question"]
+            for question in (" ", "Q" * 501):
+                with self.subTest(length=len(question)), patch("sys.argv", [*args, question]):
+                    with patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit) as error:
+                        main()
+                    self.assertNotEqual(error.exception.code, 0)
+                    capture.assert_not_called()
+            capture.return_value = recording()
+            with patch("sys.argv", [*args, "Q" * 500]), patch("sys.stdout", io.StringIO()):
+                main()
+            capture.assert_called_once()
 
     def test_recorded_questions_must_fit_the_review_contract(self):
         run = recording()
