@@ -78,7 +78,10 @@ class _OpenAICompatibleModel:
             self.endpoint, headers=headers, json={"model": self.model, "messages": messages, **options}
         )
         response.raise_for_status()
-        return response.json()["choices"][0]["message"]
+        message = response.json()["choices"][0]["message"]
+        if not isinstance(message, dict):
+            raise ValueError("Expected a model message object.")
+        return message
 
 
 class OpenAICompatibleDrafter(_OpenAICompatibleModel):

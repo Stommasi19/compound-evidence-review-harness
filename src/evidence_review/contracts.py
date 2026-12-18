@@ -1,10 +1,13 @@
 """Provider-independent review inputs, claims, and verdicts."""
 
-from typing import Literal, Protocol
+from typing import Annotated, Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from .repository import Evidence
+
+
+Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
 class ReviewInput(BaseModel):
@@ -12,7 +15,7 @@ class ReviewInput(BaseModel):
 
     compounds: list[str] = Field(min_length=1, max_length=2)
     protein: str = Field(min_length=1, max_length=100)
-    question: str = Field(min_length=1, max_length=500)
+    question: Question
 
     @field_validator("compounds")
     @classmethod

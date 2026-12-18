@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .contracts import Claim, Verdict, Verifier
+from .contracts import Claim, Question, Verdict, Verifier
 from .ledger import Ledger, evaluate
 from .repository import Evidence, EvidenceRepository
 
@@ -57,7 +57,7 @@ class Revision(BaseModel):
     investigation_id: str = Field(default_factory=lambda: uuid4().hex)
     number: int = Field(default=1, ge=1)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    question: str
+    question: Question
     assumptions: list[str] = Field(default_factory=list)
     dataset: Literal["public", "bindingdb"] = "public"
     dataset_revision: str

@@ -67,6 +67,15 @@ class RecordingTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     initial_revision(run, [])
 
+    def test_recorded_questions_must_fit_the_review_contract(self):
+        run = recording()
+        for question in (" ", "Q" * 501):
+            run["question"] = question
+            with self.assertRaises(ValueError):
+                initial_revision(run, [])
+        run["question"] = "Q" * 500
+        self.assertEqual(initial_revision(run, []).question, run["question"])
+
     def test_changed_dataset_or_observation_cannot_pass_as_public(self):
         run = recording()
         run["calls"][0]["result"]["revision"] = "unrelated"
