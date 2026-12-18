@@ -24,7 +24,7 @@ function source(row) {
   return item;
 }
 
-function callView({tool, arguments: args, result}) {
+function callView({tool, arguments: args, result}, opened) {
   const panel = document.createElement("div");
   panel.append(node("p", tool, "eyebrow"));
   if (result.error) {
@@ -62,7 +62,13 @@ function callView({tool, arguments: args, result}) {
     panel.append(node("h2", args.compound + " / " + args.protein), node("blockquote", args.statement),
       node("p", result.status.toUpperCase() + " · " + result.verifier, result.publishable ? "supported" : "status"),
       node("p", result.reason), node("h3", "Citations submitted"));
-    for (const id of args.evidence_ids) panel.append(node("p", id, "quiet"));
+    for (const id of args.evidence_ids) {
+      const row = opened.get(id);
+      const inContext = result.evidence.some(record => record.evidence_id === id);
+      const label = row ? id + " · " + row.compound + " / " + row.protein : id;
+      panel.append(inContext ? node("p", label, "quiet") :
+        node("p", label + " · Outside this claim’s evidence", "status"));
+    }
     for (const row of result.evidence) {
       panel.append(node("h3", args.evidence_ids.includes(row.evidence_id) ? "Cited record" : "Additional context"),
         source(row));
@@ -80,7 +86,16 @@ function callView({tool, arguments: args, result}) {
 function render(run, key) {
   if (run.format !== "codex-mcp-v1" || !run.question || !run.answer || !Array.isArray(run.calls)
       || !run.calls.length || run.calls.length > 100) throw new Error("Invalid transcript");
-  const steps = run.calls.map(call => ({label: call.tool, panel: callView(call)}));
+  // A later lookup must not supply a source label for an earlier decision.
+  const opened = new Map();
+  const steps = run.calls.map(call => {
+    const panel = callView(call, opened);
+    if (call.tool === "get_source" && !call.result.error && call.result.record) {
+      const row = call.result.record;
+      opened.set(row.evidence_id, row);
+    }
+    return {label: call.tool, panel};
+  });
   const answer = document.createElement("div");
   answer.append(node("p", "Agent answer", "eyebrow"), node("p", run.answer, "prose"),
     node("p", "Verdicts apply to individual claims. The agent wrote this summary.", "quiet"));
@@ -124,9 +139,21 @@ function render(run, key) {
   }));
   byId("next").onclick = () => show((current + 1) % steps.length);
   byId("back").onclick = () => show(current - 1);
+  const held = run.calls.findIndex(call =>
+    call.tool === "verify_claim" && call.result.publishable === false);
+  function jumpTo(index) {
+    show(index);
+    if (window.matchMedia("(max-width: 760px)").matches) {
+      timeline.scrollIntoView({block: "start"});
+    }
+  }
+  byId("held").hidden = held < 0;
+  byId("held").onclick = held < 0 ? null : () => jumpTo(held);
+  byId("final").onclick = () => jumpTo(steps.length - 1);
   byId("question").textContent = run.question;
   byId("origin").textContent = key ? "Recorded Codex session" : "Local transcript · unverified file";
-  byId("metadata").textContent = run.calls.length + " MCP calls · " + new Date(run.captured_at).toLocaleString();
+  byId("metadata").textContent = run.calls.length + " MCP calls · " + checks.length +
+    " claims checked · " + new Date(run.captured_at).toLocaleString();
   byId("instructions").replaceChildren(node("h3", "Agent"), node("p", run.instructions),
     node("h3", "Verifier"), node("p", run.verifier_instructions));
   byId("raw").hidden = !key;

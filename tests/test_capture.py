@@ -81,17 +81,37 @@ class CaptureTests(unittest.TestCase):
                 capture("Question?")
             self.assertEqual(proc.stdout.read(), "")
 
+    def test_pinned_model_reaches_agent_and_verification_server(self):
+        events = [
+            {"type": "item.completed", "item": {
+                "type": "agent_message", "phase": "final_answer", "text": "No tools used.",
+            }},
+            {"type": "turn.completed"},
+        ]
+        with patch("examples.capture_codex.subprocess.Popen") as popen:
+            proc = popen.return_value.__enter__.return_value
+            proc.stdout = io.StringIO("".join(json.dumps(item) + "\n" for item in events))
+            proc.wait.return_value = 0
+            result = capture("Question?", instructions="Tools only", model="fixed", require_tools=False)
+            self.assertEqual(result["model"], "fixed")
+            command = popen.call_args.args[0]
+            self.assertEqual(command[command.index("--model") + 1], "fixed")
+            server = next(arg for arg in command if arg.startswith("mcp_servers.compound_evidence.args="))
+            self.assertEqual(json.loads(server.split("=", 1)[1])[-2:], ["--model", "fixed"])
+            proc.stdin.write.assert_called_once_with("Tools only\n\nQuestion?")
+
     def test_verification_is_isolated_and_fails_closed(self):
         repo = public_repository()
         records = repo.search("M-1121", "Menin")
         claim = Claim(statement="Menin decreases on chromatin.", compound="M-1121", protein="Menin",
                       kind="cellular_response", evidence_ids=[records[0].evidence_id])
-        verifier = CodexVerifier()
+        verifier = CodexVerifier(model="fixed")
         with patch("examples.capture_codex.subprocess.run") as run:
             run.return_value.stdout = '{"status":"supported","reason":"Reported in the chromatin fraction."}'
             self.assertTrue(verifier.assess(claim, records[:1], records).publishable)
             args, options = run.call_args
             self.assertNotIn("compound_evidence", " ".join(args[0]))
+            self.assertEqual(args[0][args[0].index("--model") + 1], "fixed")
             supplied = json.loads(options["input"].split("\n\n")[-1])
             self.assertEqual(len(supplied["cited_evidence"]), 1)
             self.assertEqual(len(supplied["retrieved_context"]), 2)
