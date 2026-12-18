@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One structure, two claims · Compound Evidence Review</title>
+  <meta name="description" content="See how an MCP server catches the wrong compound in a STAT6 claim, then inspect all ten recorded calls.">
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .film { width: min(940px, 100% - 36px); margin-inline: auto; }
+    .bar, .links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+    .bar { justify-content: space-between; }
+    .intro { padding: 24px 0 16px; }
+    .intro p { margin: 0; }
+    .intro h1 { margin: 8px 0; font-size: clamp(2.15rem, 5vw, 3.1rem); }
+    video { display: block; background: #122e2c; width: 100%; height: auto; aspect-ratio: 16/9; }
+    .actions { padding-block: 16px; border-bottom: 1px solid var(--line); }
+    .replay { color: white; background: var(--green); text-decoration: none; font-weight: 650; padding: 10px 16px; border-radius: 4px; }
+    .replay:hover, .replay:focus-visible { text-decoration: underline; }
+    .resources { padding: 19px 0; }
+    .resources a { white-space: nowrap; }
+    .film details { margin-bottom: 40px; }
+    .film li { margin-bottom: 12px; }
+    .film ol { padding-left: 1.4em; }
+    @media (max-width: 560px) {
+      .film .actions { align-items: start; flex-direction: column; gap: 16px; }
+      .resources strong { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <nav class="film bar" aria-label="Project">
+      <span>Compound Evidence Review</span>
+      <a href="https://github.com/Stommasi19/compound-evidence-review-harness">GitHub ↗</a>
+    </nav>
+  </header>
+  <main class="film">
+    <div class="intro">
+      <p class="eyebrow">STAT6 · Engineering walkthrough</p>
+      <h1>One structure, two claims</h1>
+      <p class="quiet">1 min 30 sec · Silent with captions · Public evidence</p>
+    </div>
+    <video aria-label="How the ledger checks a STAT6 binding claim" controls playsinline preload="metadata" poster="poster.jpg" width="1280" height="720">
+      <source src="../media/v1/stat6-1080p.mp4" type="video/mp4">
+      <track kind="captions" srclang="en" label="English" src="../media/v1/stat6.vtt">
+      <a href="../media/v1/stat6-720p-slack.mp4">Download the walkthrough</a>
+    </video>
+    <div class="bar actions">
+      <a class="replay" href="../agent.html#stat6">Inspect the 10 recorded calls →</a>
+      <a id="recording" href="../codex-stat6.json" download="codex-stat6.json">Download the recording for your agent (JSON)</a>
+    </div>
+    <div class="links resources">
+      <strong>Download</strong>
+      <a href="../media/v1/stat6-1080p.mp4" download>1080p MP4</a>
+      <a href="../media/v1/stat6-720p-slack.mp4" download="stat6-720p.mp4">720p MP4</a>
+      <a href="../media/v1/stat6.vtt" download>English captions</a>
+    </div>
+    <details>
+      <summary>Read the transcript and evidence notes</summary>
+      <ol>
+        <li><strong>00:00</strong> Codex cited a real STAT6 structure, but could it establish where Pfizer’s compounds bind? <a href="https://www.rcsb.org/structure/9BIG">PDB 9BIG</a> identifies AK-1690.</li>
+        <li><strong>00:10</strong> The MCP server looks up evidence in SQLite by both compound and target. Codex opens four records.</li>
+        <li><strong>00:21</strong> The ledger catches the wrong compound before the claim reaches the model verifier. Call 7 cites the AK-1690 structure for Pfizer’s series.</li>
+        <li><strong>00:32</strong> A separate verifier sees both Pfizer records and supports a narrower claim about a mean prediction. <a href="https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6">Ptarmigan-1, Figure 6</a> reports a predicted SH2 site for the ten highest-ranked compounds.</li>
+        <li><strong>00:44</strong> The same structure supports direct binding when the claim names AK-1690.</li>
+        <li><strong>00:54</strong> In a <a href="https://github.com/Stommasi19/compound-evidence-review-harness/blob/main/docs/reassessment.md">separate investigation</a>, a reviewer asks whether the mean describes every compound.</li>
+        <li><strong>01:05</strong> The reviewer rechecks one finding, and SQLite keeps both versions of the explanation. The original review used three verifier calls. The recheck used one.</li>
+        <li><strong>01:17</strong> Back in the first run, the agent credits the verifier for a decision the ledger made. Compare the final answer with the verdict in call 7.</li>
+      </ol>
+    </details>
+  </main>
+</body>
+</html>

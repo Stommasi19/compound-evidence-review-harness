@@ -12,7 +12,7 @@ Run these commands from the repository root with the virtual environment active.
 
 ## KM12 case study
 
-**Can we extend a whole-cell finding to chromatin?** The [KM12 recording](../src/evidence_review/web/codex-km12.json) follows a Codex session through the original replicate values, matched vehicle comparisons and an independent verifier session per claim. With [the replay server](../README.md#replay-the-investigation) running, open [the replay](http://127.0.0.1:8000/agent.html#km12) without a login.
+**Can we extend a whole-cell finding to chromatin?** The [KM12 recording](../src/evidence_review/web/codex-km12.json) follows a Codex session through the original replicate values, matched vehicle comparisons and an independent verifier session per claim. Open [the public replay](https://stommasi19.github.io/compound-evidence-review-harness/agent.html#km12) without a login.
 
 In this run Codex made six searches, opened 11 sources and checked 14 claims. **C13** asked whether GSPT1 was unchanged in chromatin with JWJ-01-378. The verifier marked it insufficient. In **C12**, read “unchanged” as a description of the observed lysate medians. A ratio near 100% does not establish equivalence.
 
@@ -237,3 +237,29 @@ EVIDENCE_FILE=imported-evidence.csv evidence-mcp
 ```
 
 The importer creates a new file and refuses to overwrite an existing one. Keep the source URL and manifest with the export. [DIA-NN output format](https://github.com/vdemichev/diann#output) · [Public example matrix](https://github.com/czbiohub-sf/protdata)
+
+## Rebuild the public demo
+
+The public site serves a static copy of the recorded runs, the scripted paper examples and the walkthrough. It needs no FastAPI process, model credentials or live Ptarmigan connection. The film uses the recorded STAT6 calls and a separate [reassessment example](reassessment.md).
+
+From a clean checkout after [installation](../README.md#run-locally), use a new output directory. The commands below reuse the three published files from the Pages branch. See the [player](walkthrough/index.html) and [poster](walkthrough/poster.jpg).
+
+```sh
+git fetch origin gh-pages
+site=$(mktemp -d)
+python -m evidence_review.demo --output "$site"
+git archive origin/gh-pages media/v1 | tar -x -C "$site"
+mkdir "$site/watch"
+cp docs/walkthrough/index.html docs/walkthrough/poster.jpg "$site/watch/"
+touch "$site/.nojekyll"
+```
+
+Serve that folder with byte-range support so the player can seek. From the same shell, run this local server and open [the walkthrough](http://127.0.0.1:8000/watch/).
+
+```sh
+python -c 'import sys, uvicorn
+from starlette.staticfiles import StaticFiles
+uvicorn.run(StaticFiles(directory=sys.argv[1], html=True), host="127.0.0.1", port=8000)' "$site"
+```
+
+Before publishing, inspect the output. Keep the public fixtures and the approved media only. Check video seeking, downloads, and the link to the recorded investigation at phone and desktop widths. The Pages branch contains only the built site. Merging a source change into main does not update that branch automatically.

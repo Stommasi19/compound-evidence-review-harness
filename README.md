@@ -1,17 +1,21 @@
 # Compound Evidence Review
 
-**Does the AK-1690 crystal structure confirm where Pfizer’s compounds bind STAT6?** No. In this recorded investigation, Codex cites a real structure for the wrong compound. A Python rule catches the mistake before a second model sees the claim.
+**Codex cited a real crystal structure for the wrong compound.** A read-only MCP server caught the mismatch before the claim reached a model verifier. The agent still got one detail wrong in its final answer.
 
-I built this read-only MCP server so scientists can ask questions in Claude Code or Codex, inspect the evidence behind each claim and revisit a finding later.
+[**Watch the walkthrough · 1 min 30 sec**](https://stommasi19.github.io/compound-evidence-review-harness/watch/) · [**Explore the 10 recorded calls**](https://stommasi19.github.io/compound-evidence-review-harness/agent.html#stat6) · [**Try the agent prompt**](#give-this-to-your-agent)
 
-[Give this to your agent](#give-this-to-your-agent) · [Replay the investigation](#replay-the-investigation) · [See the evaluation](#agent-evaluation) · [Inspect the architecture](#architecture)
+[![Play the full walkthrough. One STAT6 structure, two claims.](docs/walkthrough/poster.jpg)](https://stommasi19.github.io/compound-evidence-review-harness/watch/)
 
-![Three recorded Codex checks. The ledger withholds the Pfizer binding claim. The verifier supports the narrower prediction and confirms AK-1690 binding.](docs/stat6-trace.gif)
+Full film · [1080p MP4](https://stommasi19.github.io/compound-evidence-review-harness/media/v1/stat6-1080p.mp4) · [720p MP4](https://stommasi19.github.io/compound-evidence-review-harness/media/v1/stat6-720p-slack.mp4) · [English captions](https://stommasi19.github.io/compound-evidence-review-harness/media/v1/stat6.vtt)
 
-[PDB 9BIG](https://www.rcsb.org/structure/9BIG) shows AK-1690 bound to STAT6. [Ptarmigan-1, Figure 6](https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6) reports a **prediction** for the Pfizer series. These three annotated excerpts come from [10 recorded MCP calls](src/evidence_review/web/codex-stat6.json) using [curated public records](src/evidence_review/data/public.csv). No live Ptarmigan request or paid screen was involved.
+**Does the AK-1690 structure confirm where Pfizer’s compounds bind STAT6?** No. [PDB 9BIG](https://www.rcsb.org/structure/9BIG) shows AK-1690 bound to STAT6. [Ptarmigan-1, Figure 6](https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6) reports a mean **prediction** for the ten highest-ranked Pfizer compounds. The demo uses [curated public records](src/evidence_review/data/public.csv) and makes no live Ptarmigan request.
+
+**Why keep the recording?** The [final answer](src/evidence_review/web/codex-stat6.json#L322) credits the model verifier with withholding the claim. [Call 7](src/evidence_review/web/codex-stat6.json#L149-L166) shows the ledger made that decision without calling the verifier. The agent writes its own summary.
 
 <details>
-<summary><strong>Inspect the three calls and the mistake in the final answer</strong></summary>
+<summary>Preview calls 7–9 in 18.5 seconds and inspect the citations</summary>
+
+![The ledger withholds the Pfizer binding claim. The verifier supports the narrower prediction and AK-1690 binding.](docs/stat6-trace.gif)
 
 | Call | What Codex submitted | What the evidence supports |
 | --- | --- | --- |
@@ -19,35 +23,29 @@ I built this read-only MCP server so scientists can ask questions in Claude Code
 | [8](src/evidence_review/web/codex-stat6.json#L193-L209) | Describe the predicted site for the ten highest-ranked Pfizer compounds. | **Supported by the verifier.** [Ptarmigan-1, Figure 6B–C](https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6) reports a mean prediction in SH2. Individual binding sites remain unconfirmed. |
 | [9](src/evidence_review/web/codex-stat6.json#L236-L252) | Use the same structure to establish that AK-1690 binds STAT6. | **Supported by the verifier.** The ligand now matches the claim. |
 
-The [final answer](src/evidence_review/web/codex-stat6.json#L322) says “The verifier withheld” the first claim. [Call 7](src/evidence_review/web/codex-stat6.json#L161-L166) names the ledger. No model made that decision. The agent writes the summary freely, so the reviewer can compare it with the underlying calls.
-
 </details>
 
 ## Give this to your agent
 
-Paste this into Claude Code or Codex with the repo open. For a chat client, attach [the public recording](src/evidence_review/web/codex-stat6.json) and paste the same prompt. No installation is needed to audit the recording.
+Open this repo in Claude Code or Codex, or [download the STAT6 recording (JSON)](https://stommasi19.github.io/compound-evidence-review-harness/watch/#recording) and attach it to a chat. Paste this prompt to audit the saved run without installing anything.
 
 ```text
-I'm preparing for lab meeting. Can I say the Pfizer patent compounds
-bind the STAT6 SH2 domain? What does the AK-1690 structure establish?
-
-Use only public evidence from this demo. If the compound-evidence MCP
-server is connected to the bundled dataset, follow the repo's
-.agents/skills/investigate-evidence/SKILL.md. Search for AK-1690 and
-Pfizer patent series separately against STAT6. Open the sources and
-check each claim separately.
-
-Otherwise, audit the attached codex-stat6.json or read it from
-src/evidence_review/web/. Label the verdicts as recorded. If you can't
-access either source, ask for the file. Don't install anything or
-start a screen.
-
-Give me one sentence I can put on a slide. Then list each claim, its
-source ID, the verdict and who made it. Distinguish predictions from
-measurements. Flag anything unverified or overstated in the final answer.
+Audit the attached codex-stat6.json or read src/evidence_review/web/codex-stat6.json.
+Using only the recording, what can I say at lab meeting about Pfizer’s compounds and STAT6?
+Give me one slide sentence, cite the evidence IDs and flag any mismatch between
+the recorded verdicts and the final answer. If the file is missing, ask for it.
 ```
 
-[Connect the MCP server](#use-an-existing-agent) for fresh checks. Compare the answer with [calls 7–9](src/evidence_review/web/codex-stat6.json#L149-L252). A fresh run can identify the mismatch before submitting a claim. Without a verifier, the server can still reject a bad citation but cannot reproduce a recorded model approval.
+<details>
+<summary>Compare with an example answer</summary>
+
+> The crystal structure shows AK-1690 bound to STAT6, while Ptarmigan-1 predicts SH2 engagement in the mean profile of the ten highest-ranked Pfizer compounds.
+
+The key records are `pdb-9big` and `ptarmigan-pfizer-sh2`. A good audit keeps measured binding separate from a predicted site and identifies the ledger as the source of the first rejection.
+
+</details>
+
+**Want a fresh investigation?** [Connect the MCP server](#use-an-existing-agent) and run the investigation skill. A fresh agent may catch the mismatch before submitting a claim.
 
 ## KM12 case study
 
@@ -62,7 +60,7 @@ I’d inspect replicate 2 before interpreting this fraction. The [comparison cod
 
 The verifier [accepted “unchanged” for lysate](src/evidence_review/web/codex-km12.json#L3830-L3839) and [found insufficient evidence for chromatin](src/evidence_review/web/codex-km12.json#L4053-L4067). I’d report the lysate ratio itself. A median near 100% alone cannot establish equivalence.
 
-[Inspect the 35 measurements](src/evidence_review/data/km12.csv) · [See the regression test](tests/test_km12.py#L76-L95) · [Rebuild from PXD065035](docs/guide.md#km12-case-study)
+[Explore the KM12 replay](https://stommasi19.github.io/compound-evidence-review-harness/agent.html#km12) · [Inspect the 35 measurements](src/evidence_review/data/km12.csv) · [See the regression test](tests/test_km12.py#L76-L95) · [Rebuild from PXD065035](docs/guide.md#km12-case-study)
 
 ## Agent evaluation
 
@@ -77,7 +75,7 @@ The verifier [accepted “unchanged” for lysate](src/evidence_review/web/codex
 
 With the procedure, the agent checked more sources and made roughly twice as many calls. Decision accuracy did not improve. Both conditions used the ledger, so this comparison cannot measure its effect. Two sessions per condition had no records to inspect. The scorer leaves the final prose ungraded.
 
-One guided run [missed the Pfizer evidence](docs/agent-results.json#L373-L388) after searching for `STAT6 SH2`. I revised the [skill](.agents/skills/investigate-evidence/SKILL.md) to keep the domain separate from the protein name and stop after an exact empty search. [Four targeted retests](docs/agent-followup.json) passed with zero tool errors. They cover known failures only.
+One guided run [reported no Pfizer records](docs/agent-results.json#L373-L388). The [experiment report](docs/agent-evaluation.md#what-went-wrong) traces the miss to searching for `STAT6 SH2` as the protein name. I revised the [skill](.agents/skills/investigate-evidence/SKILL.md) to keep the domain separate from the protein name and stop after an exact empty search. [Four targeted retests](docs/agent-followup.json) passed with zero tool errors. They cover known failures only.
 
 [Read the experiment and scoring rules](docs/agent-evaluation.md) · [Recompute the scores offline](#checks)
 
@@ -85,10 +83,16 @@ One guided run [missed the Pfizer evidence](docs/agent-results.json#L373-L388) a
 
 ![Claude Code or Codex calls the read-only MCP server. The ledger checks evidence from SQLite and either stops the claim or sends all matching records to the verifier.](docs/claim-check.png)
 
-- **Agent.** Chooses searches, opens sources and submits claims through [three MCP tools](src/evidence_review/mcp_server.py). It can skip a check or misstate a verdict.
-- **Ledger.** [Rebuilds the evidence for each claim](src/evidence_review/ledger.py#L34-L39) from the compound and target. [Local rules](src/evidence_review/ledger.py#L96-L123) stop mismatched citations, direct binding claims without binding evidence and checks with more than 24 matching records.
-- **Verifier.** Assesses eligible claims against all matching records, [including ones the agent omitted](tests/test_gate.py#L49-L54). Without a configured verifier, eligible claims return `unavailable`. Only `supported` sets `publishable: true`.
-- **Scientist.** Compares the agent’s wording with the sources and decides which findings to challenge. A separate [investigation server](examples/investigate.py#L238-L261) can append a revision. The client controls approval.
+The agent chooses searches, opens sources and submits claims through [three MCP tools](src/evidence_review/mcp_server.py).
+
+| Engineering decision | Failure it addresses |
+| --- | --- |
+| [Rebuild evidence for the compound and target](src/evidence_review/ledger.py#L34-L39) | A real citation can belong to another compound. [Local rules](src/evidence_review/ledger.py#L96-L123) also stop binding claims without binding evidence and checks exceeding 24 matching records. |
+| [Give the verifier every matching record](tests/test_gate.py#L49-L54) | The agent can omit an inconvenient result. In [call 8](src/evidence_review/web/codex-stat6.json#L193-L233), the verifier receives both Pfizer records even though the agent cites only one. |
+| [Append a revision in SQLite](src/evidence_review/investigations.py#L94-L102) | Rechecking a finding could erase the original assessment. A separate [investigation server](examples/investigate.py#L238-L261) writes revisions. The client controls human approval. |
+| [Score decisions and actions separately](tests/test_agent_evaluation.py#L55-L83) | A correct answer can hide a failed tool call. The scores cover structured decisions and tool use. They cannot certify the final prose. |
+
+Without a configured verifier, eligible claims return `unavailable`. Only `supported` sets `publishable: true`. A reviewer still needs to compare the summary with the checked claims.
 
 ### Challenge one finding
 
@@ -96,19 +100,26 @@ In a [separate example](docs/reassessment.md), I tested a reviewer’s challenge
 
 ## Replay the investigation
 
-From the repository root, serve just the recorded sessions with Python. This path needs no package installation, login or model.
+Open [STAT6](https://stommasi19.github.io/compound-evidence-review-harness/agent.html#stat6), [KM12](https://stommasi19.github.io/compound-evidence-review-harness/agent.html#km12) or [Dasatinib](https://stommasi19.github.io/compound-evidence-review-harness/agent.html#dasatinib). The browser displays saved calls. It needs no login and runs no new checks.
+
+1. In STAT6, select **First held claim**. Find `pdb-9big` under **Citations submitted**.
+2. Select **Next** twice. Look for the prediction in step 8 and the same structure in step 9.
+3. Select **Final answer**. Compare the attribution with the verdict in step 7.
+
+## Run locally
+
+<details>
+<summary>Replay recordings locally with Python and no package installation</summary>
+
+From the repository root, run the following command and open [the local viewer](http://127.0.0.1:8000/agent.html#stat6).
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory src/evidence_review/web
 ```
 
-1. Open [STAT6](http://127.0.0.1:8000/agent.html#stat6) and select **First held claim**. Find `pdb-9big` under **Citations submitted**.
-2. Select **Next** twice. Look for the prediction in step 8 and the same structure in step 9.
-3. Select **Final answer**. Compare the first sentence about the verifier with the verdict in step 7.
+For **Paper examples**, use the [full web app](docs/guide.md#scripted-walkthrough).
 
-Try [KM12](http://127.0.0.1:8000/agent.html#km12) or [Dasatinib](http://127.0.0.1:8000/agent.html#dasatinib). The browser displays saved calls. It runs no new checks. For **Paper examples**, use the [full web app](docs/guide.md#scripted-walkthrough).
-
-## Run locally
+</details>
 
 For the MCP server, tests and full app, install from the repository root with Python 3.11 or newer.
 
@@ -135,9 +146,11 @@ claude mcp get compound-evidence
 codex mcp add compound-evidence -- "$PWD/.venv/bin/evidence-mcp"
 ```
 
-Start the client in this repo. Paste the [lab meeting prompt](#give-this-to-your-agent). For a new question, use `/investigate-evidence` in Claude Code or `$investigate-evidence` in Codex followed by your question.
+Start the client in this repo. Use `/investigate-evidence` in Claude Code or `$investigate-evidence` in Codex with the following question.
 
-A fresh agent may catch the mismatch on its own. Your client login covers the agent. To get a separate model verdict, [configure a verifier](docs/guide.md#configure-live-mode) in the server environment. The [public recorder](docs/guide.md#record-a-different-question-with-codex) uses a signed-in Codex CLI instead.
+> Does the AK-1690 crystal structure confirm where the Pfizer patent series binds STAT6? Check each compound separately against STAT6 and distinguish direct binding from the reported SH2 prediction.
+
+Your client login covers the agent. To get a separate model verdict, [configure a verifier](docs/guide.md#configure-live-mode) in the server environment. The [public recorder](docs/guide.md#record-a-different-question-with-codex) uses a signed-in Codex CLI instead.
 
 ### Check citations without a model
 
