@@ -148,7 +148,7 @@ class AssayTests(unittest.IsolatedAsyncioTestCase):
         verifier.assess.return_value = Verdict(status="supported", reason="Reported affinity.", verifier="Codex")
         pair = {"compound": "Dasatinib", "protein": "EPHA2"}
         calls = []
-        with patch.dict(os.environ, {"EVIDENCE_DB": "untrusted.db"}), recorder_repository(True) as repo:
+        with patch.dict(os.environ, {"EVIDENCE_DB": "untrusted.db"}), recorder_repository("bindingdb") as repo:
             server = create_server(repository=repo, verifier=verifier)
             _, data = await server.call_tool("search_evidence", pair)
             calls.append(dict(tool="search_evidence", arguments=pair, result=data))

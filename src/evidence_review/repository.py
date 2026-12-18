@@ -133,6 +133,9 @@ class SqliteRepository:
             raise ValueError("The evidence CSV contains no records.")
         return cls(list(records.values()), name, hashlib.sha256(content).hexdigest()[:16])
 
+    def close(self) -> None:
+        self._db.close()
+
     def search(self, compound: str, protein: str) -> list[Evidence]:
         with self._lock:
             rows = self._db.execute(

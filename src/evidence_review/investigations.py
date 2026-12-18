@@ -59,7 +59,7 @@ class Revision(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     question: Question
     assumptions: list[str] = Field(default_factory=list)
-    dataset: Literal["public", "bindingdb"] = "public"
+    dataset: Literal["public", "bindingdb", "km12"] = "public"
     dataset_revision: str
     evidence: dict[str, Evidence]
     findings: dict[str, Finding]

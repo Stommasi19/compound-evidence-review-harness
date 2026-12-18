@@ -13,6 +13,7 @@ from textwrap import fill
 
 from evidence_review.config import PUBLIC_ASSAYS, PUBLIC_DATA, recorder_repository
 from evidence_review.contracts import Claim, Verdict
+from evidence_review import km12
 from evidence_review.literature import TOOLS as LITERATURE_TOOLS
 from evidence_review.mcp_server import create_server
 from evidence_review.providers import ModelAssessment, SUPPORT_INSTRUCTIONS
@@ -74,8 +75,10 @@ class CodexVerifier:
         return Verdict(verifier="Codex", **assessment.model_dump())
 
 
-def public_pairs(assay_demo: bool = False) -> list[tuple[str, str]]:
-    data_file = PUBLIC_ASSAYS if assay_demo else PUBLIC_DATA
+def public_pairs(dataset: str = "public") -> list[tuple[str, str]]:
+    if dataset == "km12":
+        return [(target, drug) for target in km12.TARGETS for drug in (*km12.DRUGS, "DMSO")]
+    data_file = PUBLIC_ASSAYS if dataset == "bindingdb" else PUBLIC_DATA
     with data_file.open(encoding="utf-8-sig", newline="") as data:
         return sorted({(row["protein"], row["compound"]) for row in csv.DictReader(data)})
 
@@ -85,26 +88,41 @@ def approved_queries(args) -> tuple[str, ...]:
         return ()
     if args.public_query:
         return tuple(args.public_query)
+    if args.dataset == "km12":
+        return (km12.QUERY,)
     # Never derive a network query from free text, private files or agent-generated terms.
-    return tuple(f'"{compound}" AND "{target.split(" (")[0]}"' for target, compound in public_pairs(args.assay_demo))
+    return tuple(f'"{compound}" AND "{target.split(" (")[0]}"' for target, compound in public_pairs(args.dataset))
 
 
 def literature_options(parser):
-    parser.add_argument("--assay-demo", action="store_true", help="Use the bundled BindingDB affinity panel")
+    parser.set_defaults(dataset="public")
+    panels = parser.add_mutually_exclusive_group()
+    panels.add_argument("--assay-demo", dest="dataset", action="store_const", const="bindingdb",
+                        help="Use the bundled BindingDB affinity panel")
+    panels.add_argument("--km12", dest="dataset", action="store_const", const="km12",
+                        help="Use public KM12 measurements and a cited figure summary")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--local-only", action="store_true", help="Disable Europe PMC tools")
     group.add_argument("--public-query", action="append", help="Allow only these exact public queries (repeatable)")
 
 
-def agent_instructions(queries: tuple[str, ...] = (), assay_demo: bool = False) -> str:
+def agent_instructions(queries: tuple[str, ...] = (), dataset: str = "public") -> str:
     """Give the agent the public search vocabulary without any assay results."""
     instructions = (
         INSTRUCTIONS + " Search exact compound names. Never use blanks, wildcards or invented names. "
         "If a question says 'either compound' and the target has exactly two listed compounds, "
         "compare those two and name them in the answer. If ambiguous, ask for the missing names. "
-        "Public target and compound pairs: " + json.dumps(public_pairs(assay_demo))
+        "Public target and compound pairs: " + json.dumps(public_pairs(dataset))
     )
-    if assay_demo:
+    if dataset == "km12":
+        instructions += (
+            " Use the published KM12 panel. Search treatments and DMSO controls for each requested target."
+            " Open descriptive_comparison records for matched replicates. Keep fractions separate."
+            " Cite these records for ratios, and open the curated literature records for figure claims."
+            " Verify one compound and protein per claim. Never infer a mechanism or fusion identity from abundance."
+            " Identify missing or discordant replicates and explain what a scientist should inspect."
+        )
+    if dataset == "bindingdb":
         instructions += (
             " These are published reference measurements from one study. Preserve the exact construct, "
             "metric, value and unit. Never call them in-house data. Cite the BindingDB result number. "
@@ -125,16 +143,16 @@ def agent_instructions(queries: tuple[str, ...] = (), assay_demo: bool = False) 
     return instructions
 
 
-def capture(question: str, queries: tuple[str, ...] = (), *, assay_demo: bool = False) -> dict:
-    instructions = agent_instructions(queries, assay_demo)
+def capture(question: str, queries: tuple[str, ...] = (), *, dataset: str = "public") -> dict:
+    instructions = agent_instructions(queries, dataset)
     tools = TOOLS + LITERATURE_TOOLS if queries else TOOLS
     config = {
         "command": sys.executable,
         "args": [str(Path(__file__).resolve()), "--serve", *[f"--public-query={q}" for q in queries]],
         "enabled_tools": list(tools), "default_tools_approval_mode": "approve", "tool_timeout_sec": 110,
     }
-    if assay_demo:
-        config["args"].append("--assay-demo")
+    if dataset != "public":
+        config["args"].append({"bindingdb": "--assay-demo", "km12": "--km12"}[dataset])
     options = []
     for key, value in config.items():
         options.extend(["-c", f"mcp_servers.compound_evidence.{key}={json.dumps(value)}"])
@@ -153,8 +171,8 @@ def capture(question: str, queries: tuple[str, ...] = (), *, assay_demo: bool = 
                     pass
             if process.wait():
                 raise RuntimeError("Codex failed. Check your ChatGPT login and CLI version.")
-    if assay_demo:
-        transcript["dataset"] = "bindingdb"
+    if dataset != "public":
+        transcript["dataset"] = dataset
     return transcript
 
 
@@ -218,7 +236,7 @@ def main():
     literature_options(parser)
     args = parser.parse_args()
     if args.serve:
-        with recorder_repository(args.assay_demo) as repo:
+        with recorder_repository(args.dataset) as repo:
             create_server(repository=repo, verifier=CodexVerifier(),
                           public_queries=tuple(args.public_query or ())).run(transport="stdio")
         return
@@ -229,7 +247,7 @@ def main():
         parser.error("Enter a public-data question of 1–500 characters.")
     print("Codex · public evidence · MCP", flush=True)
     try:
-        transcript = capture(question, approved_queries(args), assay_demo=args.assay_demo)
+        transcript = capture(question, approved_queries(args), dataset=args.dataset)
     except (RuntimeError, OSError, ValueError) as exc:
         parser.exit(1, f"Capture failed. {exc}\n")
     args.output.parent.mkdir(exist_ok=True, parents=True)
