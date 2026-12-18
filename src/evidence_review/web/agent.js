@@ -1,0 +1,133 @@
+"use strict";
+
+const byId = id => document.getElementById(id);
+function node(tag, value, style) {
+  const el = document.createElement(tag);
+  el.textContent = value;
+  if (style) el.className = style;
+  return el;
+}
+
+function source(row) {
+  const item = node("article", "", "entry");
+  item.append(node("p", row.observation), node("p", row.assay_context, "quiet"));
+  const link = node("a", row.source_locator);
+  if (/^https?:\/\//i.test(row.source_url)) {
+    link.href = row.source_url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  }
+  item.append(link);
+  return item;
+}
+
+function callView({tool, arguments: args, result}) {
+  const panel = document.createElement("div");
+  panel.append(node("p", tool, "eyebrow"));
+  if (result.error) {
+    panel.append(node("p", result.error, "status"));
+  } else if (tool === "get_source" && result.record) {
+    panel.append(node("h2", result.record.compound + " / " + result.record.protein), source(result.record));
+  } else if (tool === "search_evidence") {
+    panel.append(node("h2", args.compound + " / " + args.protein),
+      node("p", result.matched + " matches · " + result.dataset, "quiet"), ...result.records.map(source));
+  } else if (tool === "verify_claim") {
+    panel.append(node("h2", args.compound + " / " + args.protein), node("blockquote", args.statement),
+      node("p", result.status.toUpperCase() + " · " + result.verifier, result.publishable ? "supported" : "status"),
+      node("p", result.reason), node("h3", "Citations submitted"));
+    for (const id of args.evidence_ids) panel.append(node("p", id, "quiet"));
+    for (const row of result.evidence) {
+      panel.append(node("h3", args.evidence_ids.includes(row.evidence_id) ? "Cited record" : "Additional context"),
+        source(row));
+    }
+  } else {
+    throw new Error("Unknown tool result");
+  }
+  const raw = document.createElement("details");
+  raw.append(node("summary", "Arguments and result"),
+    node("pre", JSON.stringify({arguments: args, result}, null, 2)));
+  panel.append(raw);
+  return panel;
+}
+
+function render(run, key) {
+  if (run.format !== "codex-mcp-v1" || !run.question || !run.answer || !Array.isArray(run.calls)
+      || !run.calls.length || run.calls.length > 100) throw new Error("Invalid transcript");
+  const steps = run.calls.map(call => ({label: call.tool, panel: callView(call)}));
+  const answer = document.createElement("div");
+  answer.append(node("p", "Agent answer", "eyebrow"), node("p", run.answer, "prose"),
+    node("p", "Verdicts apply to individual claims. The agent wrote this summary.", "quiet"));
+  steps.push({label: "Final answer", panel: answer});
+
+  const timeline = byId("timeline");
+  let current = 0;
+  function show(index) {
+    current = index;
+    byId("step").replaceChildren(steps[index].panel);
+    byId("position").textContent = (index + 1) + " of " + steps.length;
+    byId("back").disabled = index === 0;
+    byId("next").textContent = index === steps.length - 1 ? "Restart" : "Next";
+    for (const [i, button] of [...timeline.children].entries()) {
+      if (i === index) button.setAttribute("aria-current", "step");
+      else button.removeAttribute("aria-current");
+    }
+    if (timeline.scrollWidth > timeline.clientWidth) {
+      timeline.scrollLeft = timeline.children[index].offsetLeft - timeline.offsetLeft;
+    }
+  }
+  timeline.replaceChildren(...steps.map(({label}, i) => {
+    const button = node("button", String(i + 1).padStart(2, "0") + "  " + label);
+    const call = run.calls[i];
+    if (call) {
+      const {arguments: args, result} = call;
+      const detail = result.status ? result.status + " · " + result.verifier : args.evidence_id || args.compound;
+      button.append(node("small", result.error ? "Failed call" : detail));
+    }
+    button.onclick = () => show(i);
+    return button;
+  }));
+  byId("next").onclick = () => show((current + 1) % steps.length);
+  byId("back").onclick = () => show(current - 1);
+  byId("question").textContent = run.question;
+  byId("origin").textContent = key ? "Recorded Codex session" : "Local transcript · unverified file";
+  byId("metadata").textContent = run.calls.length + " MCP calls · " + new Date(run.captured_at).toLocaleString();
+  byId("instructions").replaceChildren(node("h3", "Agent"), node("p", run.instructions),
+    node("h3", "Verifier"), node("p", run.verifier_instructions));
+  byId("raw").hidden = !key;
+  if (key) byId("raw").href = "./codex-" + key + ".json";
+  byId("session").hidden = false;
+  show(0);
+}
+
+let generation = 0;
+async function load(file) {
+  const id = ++generation;
+  const key = file ? null : location.hash === "#dasatinib" ? "dasatinib" : "stat6";
+  byId("session").hidden = true;
+  byId("message").textContent = "Loading recording…";
+  for (const link of document.querySelectorAll("#runs a")) {
+    if (link.hash === "#" + key) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  try {
+    if (file && file.size > 2000000) throw new Error("File too large");
+    const run = file ? JSON.parse(await file.text()) : await (await fetch("./codex-" + key + ".json")).json();
+    if (id !== generation) return;
+    render(run, key);
+    byId("message").textContent = "";
+  } catch {
+    if (id === generation) byId("message").textContent = "Cannot open this recording. Select a Codex transcript under 2 MB.";
+  }
+}
+
+byId("open").onclick = () => byId("file").click();
+byId("file").onchange = event => {
+  const file = event.target.files[0];
+  if (file) {
+    history.replaceState(null, "", location.pathname + location.search);
+    load(file);
+  }
+  event.target.value = "";
+};
+window.addEventListener("hashchange", () => load());
+load();

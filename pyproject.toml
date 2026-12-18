@@ -13,4 +13,4 @@ dependencies = ["fastapi>=0.115,<1", "httpx>=0.27,<1", "mcp>=1.13,<2", "pydantic
 evidence-mcp = "evidence_review.mcp_server:main"
 
 [tool.setuptools.package-data]
-evidence_review = ["data/*.csv", "web/*.html", "web/*.css", "web/*.js"]
+evidence_review = ["data/*.csv", "web/*.html", "web/*.css", "web/*.js", "web/codex-*.json"]

@@ -5,13 +5,19 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 
 from .config import configured_repository, configured_verifier
-from .contracts import Claim, ReviewInput
+from .contracts import Claim, ReviewInput, Verifier
+from .repository import EvidenceRepository
 from .review import Ledger, evaluate
 
 
-def create_server() -> FastMCP:
-    repository = configured_repository()
-    verifier = configured_verifier()
+def create_server(
+    *, repository: EvidenceRepository | None = None, verifier: Verifier | None = None,
+) -> FastMCP:
+    """Use explicit dependencies for isolated clients, or the operator's configuration."""
+    if repository is None:
+        repository = configured_repository()
+    if verifier is None:
+        verifier = configured_verifier()
     server = FastMCP("compound-evidence-review")
 
     @server.tool(structured_output=True)

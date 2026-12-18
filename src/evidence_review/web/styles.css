@@ -90,3 +90,29 @@ button:disabled { opacity: .65; cursor: progress; }
 .step-records .entry { margin: 0; padding: 16px; border: 1px solid var(--line); background: white; }
 .step-records a { font-size: .9rem; }
 #step-title.held { color: var(--amber); }
+
+.brand, #runs { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.recording { padding-block: 22px 48px; overflow-wrap: anywhere; }
+#runs { justify-content: flex-start; margin-bottom: 30px; }
+#runs a, #open, #back { padding: 9px 12px; border-radius: 3px; border: 1px solid var(--line); font-size: .9rem; background: transparent; color: var(--green); text-decoration: none; }
+#runs a[aria-current], #timeline button[aria-current] { background: var(--green); color: white; }
+#open { margin-left: auto; }
+.recording h1 { max-width: 34ch; font-size: clamp(2rem, 4vw, 3rem); }
+.player { display: grid; grid-template-columns: 235px minmax(0, 1fr); gap: 24px; margin-block: 24px; }
+#timeline { display: grid; align-content: start; gap: 3px; }
+#timeline button { background: transparent; text-align: left; border-color: transparent; color: var(--ink); font: .9rem/1.4 ui-monospace, monospace; padding: 8px; }
+#timeline button:hover { border-color: var(--green); }
+.player .brand { border-bottom: 1px solid var(--line); padding-bottom: 18px; margin-bottom: 22px; }
+.player button:disabled { cursor: default; }
+#step blockquote { font-size: 1.15rem; margin: 1rem 0; border-left: 3px solid var(--line); padding-left: 14px; }
+#step .prose { white-space: pre-wrap; font-size: 1.12rem; }
+#step details { margin: 20px 0 0; }
+#step pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; }
+@media (max-width: 760px) {
+  .player { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #timeline { display: flex; overflow-x: auto; }
+  #timeline button { flex: none; }
+  #open { margin-left: 0; }
+  .player .brand { font-size: .85rem; gap: 4px; }
+}
+#timeline small { display: block; max-width: 200px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: .78rem/1.5 system-ui, sans-serif; opacity: .86; }
