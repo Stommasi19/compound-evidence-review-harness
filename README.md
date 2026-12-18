@@ -1,12 +1,14 @@
 # Compound Evidence Review
 
-**Does Dasatinib bind ERK?** A Codex agent searched two targets, opened three source records and submitted four claims for review. The verifier withheld direct ERK binding and supported a narrower statement. The Kinobeads assay detected no interaction under the tested conditions.
+An MCP server for checking scientific claims against assay results and papers. An agent searches the evidence, opens the sources and submits each claim with its citations. A scientist can inspect the verdicts and challenge individual findings.
 
-![Terminal replay from the question through nine MCP calls and the final answer](docs/codex-review.gif)
+**Can a crystal structure for one compound confirm where another binds?** [PDB 9BIG](https://www.rcsb.org/structure/9BIG) shows AK-1690 bound to STAT6. The ledger catches the compound mismatch when the agent cites it for Pfizer’s patent series. The narrower claim survives as a **prediction** from [Ptarmigan-1, Figure 6](https://www.biorxiv.org/content/10.64898/2026.07.28.741295v1.full#F6).
 
-[Inspect the nine calls](src/evidence_review/web/codex-dasatinib.json) · [Compare the STAT6 run](src/evidence_review/web/codex-stat6.json) · [Read the evidence](src/evidence_review/data/public.csv)
+![STAT6 review from question to verdict. The ledger withholds the binding claim and the verifier supports the narrower SH2 prediction.](docs/stat6-trace.gif)
 
-The GIF replays terminal output from a real Codex CLI run with adjusted timing and highlighting. The transcripts include the question, agent and verifier instructions, MCP arguments, structured results and final answer. They omit unrelated CLI events and login details.
+[Inspect all 10 MCP calls](src/evidence_review/web/codex-stat6.json) · [Read the source records](src/evidence_review/data/public.csv) · [Review the KM12 measurements](#km12-case-study)
+
+The animation summarizes a recorded Codex session. It groups related calls and preserves the original question, two main claims and final answer. **You can replay it or connect Claude Code without installing Codex.** [Run locally](#run-locally) · [Connect an agent](#use-an-existing-agent)
 
 ## KM12 case study
 
@@ -184,6 +186,8 @@ Use **public data only**. The demo stores snapshots in `.review/investigations.s
 ## Scripted walkthrough
 
 The [17-step STAT6 walkthrough](docs/stat6-review.gif) shows the same evidence checks with a fixed draft and scripted model verdicts. The SQLite lookups and ledger rules run locally. [Reproduce the binding decision over MCP](examples/verify_stat6.py) without a model.
+
+For a recorded agent session, [watch the Dasatinib terminal replay](docs/codex-review.gif) or [inspect its nine calls](src/evidence_review/web/codex-dasatinib.json). The verifier withheld direct ERK binding and supported the narrower observation that Kinobeads detected no interaction under the tested conditions.
 
 ## Questions from the papers
 
