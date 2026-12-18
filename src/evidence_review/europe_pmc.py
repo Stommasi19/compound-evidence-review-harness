@@ -57,6 +57,8 @@ class RetrievalError(Exception):
 
 
 class _Abstract(HTMLParser):
+    blocks = {"p", "div", "li", "ul", "ol", "section", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6"}
+
     def __init__(self):
         super().__init__()
         self.parts = []
@@ -64,8 +66,12 @@ class _Abstract(HTMLParser):
     def handle_data(self, data):
         self.parts.append(data)
 
+    def handle_starttag(self, tag, attrs):
+        if tag == "br" or tag in self.blocks:
+            self.parts.append(" ")
+
     def handle_endtag(self, tag):
-        if tag in {"h4", "p", "div"}:
+        if tag in self.blocks:
             self.parts.append(" ")
 
 
@@ -84,6 +90,9 @@ def _passages(paper: Paper, body: bytes | None, *, abstract_only: bool = True) -
                if node.get("pub-id-type") in {"pmc", "pmcid", "pmc-uid"}]
         if not ids or paper.pmcid not in [f"PMC{(value or '').strip().removeprefix('PMC')}" for value in ids]:
             raise RetrievalError("Could not confirm the full text's PMCID.")
+        # itertext skips empty JATS breaks but preserves inline formatting within words.
+        for line_break in root.findall("./body//break"):
+            line_break.text = " "
         for n, paragraph in enumerate(root.findall("./body//p"), 1):
             chunks.append((f"Body paragraph {n}", "".join(paragraph.itertext())))
 
@@ -135,13 +144,15 @@ class EuropePMC:
         try:
             result = json.loads(data)
             retrieved = datetime.now(timezone.utc)
-            count = int(result["hitCount"])
+            count = result["hitCount"]
             hits = result["resultList"].get("result", [])
-            if count < 0 or not isinstance(hits, list) or count < len(hits):
+            if type(count) is not int or not isinstance(hits, list) or count < len(hits):
                 raise ValueError("Inconsistent result count")
             papers = []
             for item in hits[:PAGE_SIZE]:
                 try:
+                    if not isinstance(item["id"], str) or not isinstance(item["source"], str):
+                        continue
                     papers.append(Paper(
                         paper_id=f"{item['source']}:{item['id']}", title=item["title"], doi=item.get("doi"),
                         pmcid=item.get("pmcid"), open_access=item.get("isOpenAccess") == "Y",
