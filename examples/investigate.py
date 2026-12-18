@@ -13,9 +13,9 @@ from evidence_review.config import recorder_repository
 from evidence_review.contracts import Claim, ReviewInput, Verdict
 from evidence_review.europe_pmc import Paper, Passage
 from evidence_review.investigations import Challenge, Finding, Investigations, Revision, comparison
-from evidence_review.ledger import MAX_PAIR_RECORDS, Ledger, evaluate
+from evidence_review.ledger import Ledger, evaluate
 from evidence_review.literature import TOOLS as LITERATURE_TOOLS, LiteratureRepository, extract
-from evidence_review.repository import Evidence, pair_key, target_labels
+from evidence_review.repository import Evidence, pair_key
 from examples.capture_codex import CodexVerifier, approved_queries, capture, literature_options
 
 
@@ -74,23 +74,29 @@ class RecordedVerifier:
         return self.verdict
 
 
-def validate_support(finding: Finding, repo: LiteratureRepository, evidence: dict[str, Evidence]) -> None:
-    claim = finding.claim
-    compound, protein = pair_key(claim.compound, claim.protein)
-    matching = [
-        row for row in evidence.values() if row.evidence_id not in repo.extracted
-        and row.compound.casefold() == compound and protein in target_labels(row.protein)
-    ]
-    matching.extend(repo.literature_for(compound, protein))
-    if finding.verdict.verifier != "Codex" or sorted(finding.context_ids) != sorted(r.evidence_id for r in matching):
-        raise ValueError("Supported claim differs from the recorded pair context or verifier.")
-    request = ReviewInput(compounds=[claim.compound], protein=claim.protein, question=claim.statement[:500])
-    ledger = Ledger(repo, request, records=evidence, pairs={compound: matching})
-    if len(matching) > MAX_PAIR_RECORDS:
-        ledger.truncated.add(compound)
-    checked = evaluate(claim, ledger, RecordedVerifier(finding.verdict))
-    if not checked.publishable:
-        raise ValueError(checked.reason)
+def validate_check(finding: Finding, repo: LiteratureRepository) -> None:
+    """Replay local rules against the pinned dataset and passages available at this point."""
+    ledger = Ledger.for_claim(repo, finding.claim)
+    if sorted(finding.context_ids) != sorted(ledger.records):
+        raise ValueError("Verification context differs from the matching evidence.")
+    checked = evaluate(finding.claim, ledger, RecordedVerifier(finding.verdict))
+    expected_verifier = "Codex" if ledger.verifier_calls else "ledger"
+    if finding.verdict.verifier != expected_verifier or checked.status != finding.verdict.status:
+        raise ValueError("Recorded verdict conflicts with the ledger.")
+
+
+def validate_search(repo: LiteratureRepository, args: dict, result: dict) -> None:
+    """Compare the actual ordered page, including its coverage, against the local snapshot."""
+    offset = args.get("offset", 0)
+    if type(offset) is not int or offset < 0:
+        raise ValueError("Invalid recorded search offset.")
+    compound, protein = args["compound"], args["protein"]
+    request = ReviewInput(compounds=[compound], protein=protein, question="Find evidence.")
+    page = Ledger(repo, request).search(compound, protein, offset=offset)
+    ids = [row["evidence_id"] for row in result["records"]]
+    if (ids != [row["evidence_id"] for row in page["records"]]
+            or result["matched"] != page["matched"] or result.get("next_offset") != page.get("next_offset")):
+        raise ValueError("Recorded search differs from the requested evidence page.")
 
 
 def initial_revision(run: dict, assumptions: list[str]) -> Revision:
@@ -121,8 +127,11 @@ def _import_calls(run: dict, assumptions: list[str], repo: LiteratureRepository)
             repo.extracted.setdefault(row.evidence_id, row)
             rows = [result["record"]]
         elif tool == "get_source":
+            if result["record"]["evidence_id"] != args["evidence_id"]:
+                raise ValueError("Returned source differs from the requested ID.")
             rows = [result["record"]]
         elif tool == "search_evidence":
+            validate_search(repo, args, result)
             rows = result["records"]
             pair = f"{args['compound']} / {args['protein']}"
             if not rows:
@@ -149,8 +158,7 @@ def _import_calls(run: dict, assumptions: list[str], repo: LiteratureRepository)
             finding = Finding(
                 claim=claim, verdict=verdict, context_ids=[row["evidence_id"] for row in rows],
             )
-            if verdict.publishable:
-                validate_support(finding, repo, initial.evidence)
+            validate_check(finding, repo)
             initial.findings[f"C{len(initial.findings) + 1}"] = finding
     for paper_id, total in literature.totals.items():
         seen = sum(p.paper_id == paper_id for p in literature.passages.values())

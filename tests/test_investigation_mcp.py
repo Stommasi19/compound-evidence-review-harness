@@ -28,11 +28,8 @@ class RecordingTests(unittest.TestCase):
             self.assertEqual(finding.context_ids, [row["evidence_id"] for row in call["result"]["evidence"]])
         self.assertIn("Review the reported conditions.", describe(initial))
 
-    def test_import_rechecks_supported_claims_without_codex_or_pair_queries(self):
-        with (
-            patch("examples.investigate.CodexVerifier") as verifier,
-            patch("evidence_review.repository.SqliteRepository.search") as search,
-        ):
+    def test_replay_checks_local_context_without_live_model(self):
+        with patch("examples.investigate.CodexVerifier") as verifier:
             initial_revision(recording(), [])
             for field, value in (("claim_kind", "direct_binding"), ("compound", "AK-1690"),
                                  ("protein", "ERK"), ("verifier", "ledger"), ("evidence_ids", ["pdb-9big"])):
@@ -43,7 +40,32 @@ class RecordingTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         initial_revision(run, [])
             verifier.assert_not_called()
-            search.assert_not_called()
+
+    def test_replay_rejects_missing_context_even_without_a_recorded_search(self):
+        run = recording()
+        check = next(c for c in run["calls"] if c["result"].get("publishable")
+                     and c["arguments"]["compound"] == "Pfizer patent series")
+        run["calls"] = [check]
+        self.assertEqual(len(initial_revision(run, []).findings["C1"].context_ids), 2)
+        check["result"]["evidence"] = [row for row in check["result"]["evidence"]
+                                       if row["evidence_id"] in check["arguments"]["evidence_ids"]]
+        with self.assertRaises(ValueError):
+            initial_revision(run, [])
+
+    def test_replay_rejects_genuine_records_attached_to_a_different_request(self):
+        for tool, section, field, value in (
+            ("get_source", "arguments", "evidence_id", "missing"),
+            ("search_evidence", "arguments", "compound", "unrelated"),
+            ("search_evidence", "arguments", "protein", "ERK"),
+            ("search_evidence", "arguments", "offset", 1),
+            ("search_evidence", "result", "matched", 50),
+            ("search_evidence", "result", "next_offset", 1),
+        ):
+            with self.subTest(tool=tool, field=field):
+                run = recording()
+                next(c for c in run["calls"] if c["tool"] == tool)[section][field] = value
+                with self.assertRaises(ValueError):
+                    initial_revision(run, [])
 
     def test_changed_dataset_or_observation_cannot_pass_as_public(self):
         run = recording()
@@ -77,14 +99,16 @@ class RecordingTests(unittest.TestCase):
     def test_partial_capture_keeps_usable_evidence_and_discloses_gaps(self):
         run = recording()
         run["calls"] = run["calls"][:2]
-        run["calls"][0]["result"]["matched"] = 50
+        run["calls"].append({"tool": "search_evidence",
+                             "arguments": {"compound": "Unknown", "protein": "STAT6"},
+                             "result": {"matched": 0, "records": []}})
         run["calls"].append({"tool": "search_evidence", "arguments": {}, "result": {"error": "lookup failed"}})
         saved = initial_revision(run, [])
         self.assertTrue(saved.evidence)
         self.assertFalse(saved.findings)
         self.assertEqual(saved.verifier_calls, 0)
         self.assertEqual(len(saved.gaps), 3)
-        self.assertIn("Incomplete retrieval", describe(saved))
+        self.assertIn("No records for Unknown", describe(saved))
 
 
 class InvestigationServerTests(unittest.IsolatedAsyncioTestCase):
