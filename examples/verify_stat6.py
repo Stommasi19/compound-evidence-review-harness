@@ -24,7 +24,7 @@ async def main() -> None:
     # The MCP SDK passes only its standard environment and these explicit overrides.
     server = StdioServerParameters(
         command=sys.executable, args=["-m", "evidence_review.mcp_server"],
-        env={"EVIDENCE_FILE": "", "REVIEW_MODEL": "", "REVIEW_VERIFIER_MODEL": "", "TYPESAFE_API_KEY": ""},
+        env={"EVIDENCE_DB": "", "EVIDENCE_FILE": "", "REVIEW_MODEL": "", "REVIEW_VERIFIER_MODEL": "", "TYPESAFE_API_KEY": ""},
     )
     pair = {"compound": "Pfizer patent series", "protein": "STAT6"}
     async with stdio_client(server) as (read, write):

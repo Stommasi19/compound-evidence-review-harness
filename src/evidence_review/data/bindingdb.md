@@ -1,0 +1,5 @@
+# Public affinity measurements
+
+The accompanying [bindingdb.csv](bindingdb.csv) contains 50 displayed Kd values for Dasatinib from [BindingDB entry 50038921, ligand BDBM13216](https://bindingdb.org/rwd/bind/chemsearch/marvin/MolStructure.jsp?entryid=50038921&fil=entry&monomerid=13216&submit=summary&tag=rep). ChEMBL curated the data from [Karaman et al., 2008](https://doi.org/10.1038/nbt1358). The adapted table is distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+Each row retains its BindingDB result number, link, affinity in nM and construct description. I normalized numeric formatting, used the reported construct label without the “kinase domain” or “full-length” qualifier for lookup, and retained variant names. The original construct remains in the condition column. Run and sample identify the database entry and ligand. Replicates are unreported in this extract. This is a selected reference panel from one study. It contains neither instrument readings nor independent local repeats.

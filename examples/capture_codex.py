@@ -11,7 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 from textwrap import fill
 
-from evidence_review.config import PUBLIC_DATA, public_repository
+from evidence_review.config import PUBLIC_ASSAYS, PUBLIC_DATA, recorder_repository
 from evidence_review.contracts import Claim, Verdict
 from evidence_review.literature import TOOLS as LITERATURE_TOOLS
 from evidence_review.mcp_server import create_server
@@ -74,8 +74,9 @@ class CodexVerifier:
         return Verdict(verifier="Codex", **assessment.model_dump())
 
 
-def public_pairs() -> list[tuple[str, str]]:
-    with PUBLIC_DATA.open(encoding="utf-8-sig", newline="") as data:
+def public_pairs(assay_demo: bool = False) -> list[tuple[str, str]]:
+    data_file = PUBLIC_ASSAYS if assay_demo else PUBLIC_DATA
+    with data_file.open(encoding="utf-8-sig", newline="") as data:
         return sorted({(row["protein"], row["compound"]) for row in csv.DictReader(data)})
 
 
@@ -85,23 +86,30 @@ def approved_queries(args) -> tuple[str, ...]:
     if args.public_query:
         return tuple(args.public_query)
     # Never derive a network query from free text, private files or agent-generated terms.
-    return tuple(f'"{compound}" AND "{target.split(" (")[0]}"' for target, compound in public_pairs())
+    return tuple(f'"{compound}" AND "{target.split(" (")[0]}"' for target, compound in public_pairs(args.assay_demo))
 
 
 def literature_options(parser):
+    parser.add_argument("--assay-demo", action="store_true", help="Use the bundled BindingDB affinity panel")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--local-only", action="store_true", help="Disable Europe PMC tools")
     group.add_argument("--public-query", action="append", help="Allow only these exact public queries (repeatable)")
 
 
-def agent_instructions(queries: tuple[str, ...] = ()) -> str:
+def agent_instructions(queries: tuple[str, ...] = (), assay_demo: bool = False) -> str:
     """Give the agent the public search vocabulary without any assay results."""
     instructions = (
         INSTRUCTIONS + " Search exact compound names. Never use blanks, wildcards or invented names. "
         "If a question says 'either compound' and the target has exactly two listed compounds, "
         "compare those two and name them in the answer. If ambiguous, ask for the missing names. "
-        "Public target and compound pairs: " + json.dumps(public_pairs())
+        "Public target and compound pairs: " + json.dumps(public_pairs(assay_demo))
     )
+    if assay_demo:
+        instructions += (
+            " These are published reference measurements from one study. Preserve the exact construct, "
+            "metric, value and unit. Never call them in-house data. Cite the BindingDB result number. "
+            "Distinguish the measured construct from the whole protein. Submit binding claims as direct_binding."
+        )
     if queries:
         instructions += (
             " Start with search_evidence, even for pairs outside this list. Also use search_literature "
@@ -117,14 +125,16 @@ def agent_instructions(queries: tuple[str, ...] = ()) -> str:
     return instructions
 
 
-def capture(question: str, queries: tuple[str, ...] = ()) -> dict:
-    instructions = agent_instructions(queries)
+def capture(question: str, queries: tuple[str, ...] = (), *, assay_demo: bool = False) -> dict:
+    instructions = agent_instructions(queries, assay_demo)
     tools = TOOLS + LITERATURE_TOOLS if queries else TOOLS
     config = {
         "command": sys.executable,
         "args": [str(Path(__file__).resolve()), "--serve", *[f"--public-query={q}" for q in queries]],
         "enabled_tools": list(tools), "default_tools_approval_mode": "approve", "tool_timeout_sec": 110,
     }
+    if assay_demo:
+        config["args"].append("--assay-demo")
     options = []
     for key, value in config.items():
         options.extend(["-c", f"mcp_servers.compound_evidence.{key}={json.dumps(value)}"])
@@ -143,6 +153,8 @@ def capture(question: str, queries: tuple[str, ...] = ()) -> dict:
                     pass
             if process.wait():
                 raise RuntimeError("Codex failed. Check your ChatGPT login and CLI version.")
+    if assay_demo:
+        transcript["dataset"] = "bindingdb"
     return transcript
 
 
@@ -206,8 +218,9 @@ def main():
     literature_options(parser)
     args = parser.parse_args()
     if args.serve:
-        create_server(repository=public_repository(), verifier=CodexVerifier(),
-                      public_queries=tuple(args.public_query or ())).run(transport="stdio")
+        with recorder_repository(args.assay_demo) as repo:
+            create_server(repository=repo, verifier=CodexVerifier(),
+                          public_queries=tuple(args.public_query or ())).run(transport="stdio")
         return
     if args.output.exists():
         parser.error("Choose a new output path to preserve the previous recording.")
@@ -216,7 +229,7 @@ def main():
         parser.error("Enter a public-data question of 1–500 characters.")
     print("Codex · public evidence · MCP", flush=True)
     try:
-        transcript = capture(question, approved_queries(args))
+        transcript = capture(question, approved_queries(args), assay_demo=args.assay_demo)
     except (RuntimeError, OSError, ValueError) as exc:
         parser.exit(1, f"Capture failed. {exc}\n")
     args.output.parent.mkdir(exist_ok=True, parents=True)

@@ -35,7 +35,7 @@ class Ledger:
         if self.on_step:
             self.on_step(step)
 
-    def search(self, compound: str, protein: str, *, origin: str = "agent") -> dict:
+    def search(self, compound: str, protein: str, *, origin: str = "agent", offset: int = 0) -> dict:
         key = compound.strip().casefold()
         if key not in {item.casefold() for item in self.request.compounds} or (
             protein.strip().casefold() != self.request.protein.casefold()
@@ -43,7 +43,7 @@ class Ledger:
             self.record("Tool call rejected", "The search was outside the compound and target scope of this review.")
             return {"error": "Search only for the compound and protein named in this review."}
         all_records = self.repository.search(compound, protein)
-        records = all_records[:MAX_PAIR_RECORDS]
+        records = all_records[offset:offset + MAX_PAIR_RECORDS]
         self.pairs[key] = records
         if len(all_records) > len(records):
             self.truncated.add(key)
@@ -62,7 +62,10 @@ class Ledger:
             f"{compound} / {protein} · {len(records)} of {len(all_records)} matching observations returned",
             records,
         )
-        return {"records": [record.model_dump() for record in records], "matched": len(all_records)}
+        result = {"records": [record.model_dump() for record in records], "matched": len(all_records)}
+        if offset + len(records) < len(all_records):
+            result["next_offset"] = offset + len(records)
+        return result
 
     def call(self, name: str, args: dict) -> dict:
         if name == "search_evidence" and all(isinstance(args.get(k), str) for k in ("compound", "protein")):

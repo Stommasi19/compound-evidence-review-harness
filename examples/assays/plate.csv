@@ -1,0 +1,4 @@
+run_id,assay,origin,sample,condition,replicate,compound,protein,result_id,stage,metric,relation,value,unit,derived_from
+plate1,activity,synthetic,W1,example,1,Example A,Target X,A1,raw,signal,=,0,RFU,
+plate1,activity,synthetic,W2,example,2,Example A,Target X,A2,raw,signal,=,312.7,RFU,
+plate1,activity,synthetic,group1,example,pooled,Example A,Target X,mean,processed,mean signal,=,156.35,RFU,A1|A2

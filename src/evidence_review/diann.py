@@ -3,39 +3,43 @@
 import argparse
 import csv
 import hashlib
+import io
 import math
 from pathlib import Path
 
+from .measurements import reading_value, source_rows
 from .repository import Evidence
 
 MANIFEST_FIELDS = {"run", "compound", "condition", "replicate", "source_url"}
 
 
-def import_matrix(matrix_path: Path, manifest_path: Path) -> list[Evidence]:
-    with manifest_path.open(newline="", encoding="utf-8-sig") as source:
-        reader = csv.DictReader(source)
-        if not MANIFEST_FIELDS.issubset(reader.fieldnames or []):
-            raise ValueError("The manifest requires run, compound, condition, replicate, and source_url.")
+def _cells(matrix: bytes, manifest: bytes, *, require_url: bool):
+    required = MANIFEST_FIELDS if require_url else MANIFEST_FIELDS - {"source_url"}
+    with io.StringIO(manifest.decode("utf-8-sig"), newline="") as source:
+        reader = csv.reader(source, strict=True)
+        fields = next(reader, [])
+        if len(fields) != len(set(fields)) or not required.issubset(fields):
+            raise ValueError("Expected unique manifest columns including " + ", ".join(sorted(required)))
         samples = {}
-        for line, row in enumerate(reader, start=2):
+        for line, row in source_rows(reader, fields):
             sample = {name: (row.get(name) or "").strip() for name in MANIFEST_FIELDS}
-            if not all(sample.values()) or sample["run"] in samples:
+            sample["origin"] = (row.get("origin") or "local").strip()
+            if not all(sample[name] for name in required) or sample["run"] in samples:
                 raise ValueError(f"Manifest row {line} has missing fields or a duplicate run.")
             samples[sample["run"]] = sample
     if not samples:
         raise ValueError("Provide at least one sample in the manifest.")
 
-    records = []
-    with matrix_path.open(newline="", encoding="utf-8-sig") as source:
-        reader = csv.DictReader(source, delimiter="\t")
-        columns = reader.fieldnames or []
+    with io.StringIO(matrix.decode("utf-8-sig"), newline="") as source:
+        reader = csv.reader(source, delimiter="\t", strict=True)
+        columns = next(reader, [])
         if "Protein.Group" not in columns or len(set(columns)) != len(columns):
             raise ValueError("Provide a DIA-NN protein-group matrix with unique columns.")
         if missing := set(samples).difference(columns):
             raise ValueError(f"Manifest runs missing from matrix: {', '.join(sorted(missing))}.")
-        for line, row in enumerate(reader, start=2):
+        for line, row in source_rows(reader, columns):
             group = (row.get("Protein.Group") or "").strip()
-            if not group or None in row:
+            if not group:
                 raise ValueError(f"Invalid protein-group matrix row {line}.")
             gene = (row.get("Genes") or "").strip()
             # Multi-gene protein groups remain groups. No abundance value is
@@ -46,22 +50,46 @@ def import_matrix(matrix_path: Path, manifest_path: Path) -> list[Evidence]:
                 if raw_value.casefold() in {"", "na", "nan", "null"}:
                     continue
                 try:
-                    abundance = float(raw_value)
+                    abundance = reading_value(raw_value)
                 except ValueError as exc:
                     raise ValueError(f"Invalid abundance in matrix row {line}, run {run}.") from exc
                 if not math.isfinite(abundance) or abundance < 0:
                     raise ValueError(f"Invalid abundance in matrix row {line}, run {run}.")
                 if abundance == 0:
                     continue
-                locator = f"{matrix_path.name}, row {line}, run {run}, protein group {group}"
-                identity = f"{sample['source_url']}\n{locator}\n{sample['compound']}\n{sample['condition']}"
-                records.append(Evidence(
-                    evidence_id="diann-" + hashlib.sha256(identity.encode()).hexdigest()[:20],
-                    compound=sample["compound"], protein=protein, assay_type="protein_abundance",
-                    assay_context=f"DIA-NN; {sample['condition']}; replicate {sample['replicate']}; run {run}",
-                    observation=f"Reported protein-group abundance in this run: {raw_value} (matrix units).",
-                    source_url=sample["source_url"], source_locator=locator,
-                ))
+                yield line, group, protein, run, sample, raw_value
+
+
+def matrix_results(matrix_path: Path, manifest_path: Path):
+    """Yield processed abundance readings, keeping both source fingerprints and group identity."""
+    matrix = matrix_path.read_bytes()
+    manifest = manifest_path.read_bytes()
+    digest = hashlib.sha256(matrix).hexdigest()
+    metadata = hashlib.sha256(manifest).hexdigest()
+    for line, group, protein, run, sample, value in _cells(matrix, manifest, require_url=False):
+        yield dict(
+            run_id=run, assay="DIA-NN", origin=sample["origin"], sample=run, condition=sample["condition"],
+            replicate=sample["replicate"], compound=sample["compound"], protein=protein, result_id=group,
+            stage="processed", metric="protein-group abundance", relation="=", value=value, unit="matrix units",
+            source_file=matrix_path.name, source_row=line, source_sha256=digest, manifest_sha256=metadata,
+            source_url=sample["source_url"],
+        )
+
+
+def import_matrix(matrix_path: Path, manifest_path: Path) -> list[Evidence]:
+    """Legacy CSV export, preserving existing identifiers and annotations."""
+    records = []
+    cells = _cells(matrix_path.read_bytes(), manifest_path.read_bytes(), require_url=True)
+    for line, group, protein, run, sample, raw_value in cells:
+        locator = f"{matrix_path.name}, row {line}, run {run}, protein group {group}"
+        identity = f"{sample['source_url']}\n{locator}\n{sample['compound']}\n{sample['condition']}"
+        records.append(Evidence(
+            evidence_id="diann-" + hashlib.sha256(identity.encode()).hexdigest()[:20],
+            compound=sample["compound"], protein=protein, assay_type="protein_abundance",
+            assay_context=f"DIA-NN; {sample['condition']}; replicate {sample['replicate']}; run {run}",
+            observation=f"Reported protein-group abundance in this run: {raw_value} (matrix units).",
+            source_url=sample["source_url"], source_locator=locator,
+        ))
     if not records:
         raise ValueError("No measured abundance values were imported.")
     return records
@@ -76,10 +104,10 @@ def main() -> None:
     try:
         records = import_matrix(args.matrix, args.manifest)
         with args.output.open("x", newline="", encoding="utf-8") as file:
-            writer = csv.DictWriter(file, fieldnames=list(Evidence.model_fields))
+            writer = csv.DictWriter(file, fieldnames=[k for k, v in Evidence.model_fields.items() if v.is_required()])
             writer.writeheader()
             writer.writerows(record.model_dump() for record in records)
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, csv.Error) as exc:
         parser.exit(1, f"Import failed: {exc}\n")
     print(f"Imported {len(records)} observations to {args.output}.")
 
