@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 
+from .assays import AssayRepository
 from .contracts import Verifier
 from .providers import (
     LOCAL_MODEL_HOSTS,
@@ -23,15 +24,20 @@ def public_repository() -> SqliteRepository:
     return SqliteRepository.from_csv(PUBLIC_DATA, "Curated public evidence")
 
 
-def configured_repository() -> SqliteRepository:
+def configured_repository() -> SqliteRepository | AssayRepository:
     path = os.getenv("EVIDENCE_FILE")
+    db = os.getenv("EVIDENCE_DB")
+    if db and path:
+        raise ValueError("Choose EVIDENCE_DB or EVIDENCE_FILE, not both.")
+    if db:
+        return AssayRepository(Path(db), os.getenv("EVIDENCE_NAME") or Path(db).name)
     if not path:
         return public_repository()
     return SqliteRepository.from_csv(Path(path), os.getenv("EVIDENCE_NAME") or Path(path).name)
 
 
 def remote_evidence_allowed() -> bool:
-    return not os.getenv("EVIDENCE_FILE") or os.getenv("EVIDENCE_ALLOW_REMOTE") == "1"
+    return not (os.getenv("EVIDENCE_FILE") or os.getenv("EVIDENCE_DB")) or os.getenv("EVIDENCE_ALLOW_REMOTE") == "1"
 
 
 def model_endpoint() -> tuple[str, str] | None:

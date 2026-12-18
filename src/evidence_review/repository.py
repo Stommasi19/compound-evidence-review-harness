@@ -3,13 +3,16 @@
 import csv
 import hashlib
 import io
+import re
 import sqlite3
 from pathlib import Path
 from threading import Lock
 from typing import Protocol
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from .measurements import Measurement
 
 
 class Evidence(BaseModel):
@@ -24,7 +27,10 @@ class Evidence(BaseModel):
     source_url: str
     source_locator: str
 
-    @field_validator("*")
+    measurement: Measurement | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @field_validator("evidence_id", "compound", "protein", "assay_type", "assay_context",
+                     "observation", "source_url", "source_locator")
     @classmethod
     def required(cls, value: str) -> str:
         if not value:
@@ -34,9 +40,11 @@ class Evidence(BaseModel):
     @field_validator("source_url")
     @classmethod
     def valid_source_url(cls, value: str) -> str:
+        if re.fullmatch(r"urn:sha256:[0-9a-f]{64}", value):
+            return value
         url = urlsplit(value)
         if url.scheme not in {"http", "https"} or not url.hostname:
-            raise ValueError("Use an HTTP or HTTPS source URL.")
+            raise ValueError("Use HTTP(S) or a SHA-256 source URN.")
         return value
 
 
@@ -105,13 +113,15 @@ class SqliteRepository:
     def from_csv(cls, path: Path, name: str) -> "SqliteRepository":
         content = path.read_bytes()
         reader = csv.DictReader(io.StringIO(content.decode("utf-8-sig"), newline=""))
-        columns = list(Evidence.model_fields)
-        if reader.fieldnames is None or sorted(reader.fieldnames) != sorted(columns):
+        columns = [name for name, field in Evidence.model_fields.items() if field.is_required()]
+        if not reader.fieldnames or sorted(reader.fieldnames) not in (sorted(columns), sorted(Evidence.model_fields)):
             raise ValueError(f"Expected CSV columns: {', '.join(columns)}.")
         records: dict[str, Evidence] = {}
         for line, row in enumerate(reader, start=2):
             if None in row:
                 raise ValueError(f"Extra CSV field on line {line}.")
+            if row.get("measurement") == "":
+                del row["measurement"]
             try:
                 record = Evidence.model_validate(row)
             except ValueError as exc:

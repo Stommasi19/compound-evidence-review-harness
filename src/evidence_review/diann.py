@@ -76,7 +76,7 @@ def main() -> None:
     try:
         records = import_matrix(args.matrix, args.manifest)
         with args.output.open("x", newline="", encoding="utf-8") as file:
-            writer = csv.DictWriter(file, fieldnames=list(Evidence.model_fields))
+            writer = csv.DictWriter(file, fieldnames=[k for k, v in Evidence.model_fields.items() if v.is_required()])
             writer.writeheader()
             writer.writerows(record.model_dump() for record in records)
     except (ValueError, OSError) as exc:

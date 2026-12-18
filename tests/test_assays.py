@@ -1,0 +1,105 @@
+import os
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import Mock, patch
+
+from evidence_review.assays import AssayRepository, build_snapshot, read_table
+from evidence_review.config import configured_repository, configured_verifier
+from evidence_review.mcp_server import create_server
+from evidence_review.providers import UnavailableVerifier
+
+PLATE = Path(__file__).parents[1] / "examples/assays/plate.csv"
+
+
+class AssayTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.db = Path(tmp.name) / "results #1.sqlite3"
+        self.rows = list(read_table(PLATE))
+
+    def open(self):
+        repo = AssayRepository(self.db)
+        self.addCleanup(repo.close)
+        return repo
+
+    def test_reopen_and_resolve_processed_inputs(self):
+        self.assertEqual(build_snapshot(self.db, [read_table(PLATE)]), 3)
+        repo = self.open()
+        mean, first, second = repo.search("EXAMPLE A", "Target X")
+        self.assertEqual(first.measurement.value, 0)
+        self.assertEqual(first.measurement.unit, "RFU")
+        self.assertEqual(mean.measurement.value, 156.35)
+        self.assertEqual(mean.measurement.source_row, 4)
+        self.assertEqual(mean.source_url, "urn:sha256:" + mean.measurement.source_sha256)
+        reopened = self.open()
+        self.assertEqual(reopened.revision, repo.revision)
+        self.assertEqual({reopened.get(key) for key in mean.measurement.derived_from}, {first, second})
+        with self.assertRaises(sqlite3.OperationalError):
+            repo._db.execute("DELETE FROM measurements")
+        self.assertIsNone(repo.get("missing"))
+        self.assertFalse(repo.search("Example A", "Other"))
+        with self.assertRaises(FileExistsError):
+            build_snapshot(self.db, [read_table(PLATE)])
+        self.assertEqual(self.open().get(mean.evidence_id), mean)
+
+    def test_bad_inputs_publish_nothing(self):
+        for change in ({"value": "NaN"}, {"value": "inf"}, {"value": ""}, {"unit": ""},
+                       {"stage": "assumed"}, {"protein": "Other"}, {"derived_from": ("mean",)},
+                       {"assay": "other"}, {"source_url": "file:///private"}, {"result_id": "A2"}):
+            with self.subTest(change=change), self.assertRaises((ValueError, sqlite3.IntegrityError)):
+                build_snapshot(self.db, [[{**self.rows[0], **change}, *list(read_table(PLATE))[1:]]])
+            self.assertFalse(self.db.exists())
+        with self.assertRaises(ValueError):
+            build_snapshot(self.db, [read_table(PLATE), []])
+        self.assertFalse(self.db.exists())
+
+    def test_new_file_has_new_identity_and_preserves_previous_run(self):
+        build_snapshot(self.db, [read_table(PLATE)])
+        first = self.open()
+        old = first.search("Example A", "Target X")[2]
+        changed = self.db.parent / PLATE.name
+        changed.write_text(PLATE.read_text().replace("312.7", "313.8"))
+        self.db = self.db.with_name("second.db")
+        build_snapshot(self.db, [read_table(changed)])
+        new = self.open()
+        self.assertNotEqual(first.revision, new.revision)
+        self.assertIsNone(new.get(old.evidence_id))
+        self.assertEqual(first.get(old.evidence_id).measurement.value, 312.7)
+
+    async def test_only_processed_affinity_can_reach_binding_verifier(self):
+        rows = [{**self.rows[0], "run_id": "run2", "assay": "binding", "result_id": str(i),
+                 "stage": stage, "metric": metric, "unit": unit, "relation": relation, "value": "1.2"}
+                for i, (stage, metric, unit, relation) in enumerate([
+                    ("raw", "signal", "RFU", "="), ("processed", "Kd", "nM", ">"),
+                    ("processed", "Kd", "RFU", "="), ("processed", "IC50", "nM", "="),
+                    ("processed", "Kd", "nM", "="),
+                ])]
+        build_snapshot(self.db, [read_table(PLATE), rows])
+        repo = self.open()
+        verifier = Mock(wraps=UnavailableVerifier())
+        server = create_server(repository=repo, verifier=verifier)
+        pair = {"compound": "Example A", "protein": "Target X"}
+        _, results = await server.call_tool("search_evidence", pair)
+        self.assertEqual(results["matched"], 8)
+        for row in results["records"]:
+            _, result = await server.call_tool("verify_claim", {
+                **pair, "statement": "Direct binding.", "claim_kind": "direct_binding",
+                "evidence_ids": [row["evidence_id"]],
+            })
+            expected = "unavailable" if row["measurement"]["result_id"] == "4" else "insufficient"
+            self.assertEqual(result["status"], expected)
+        verifier.assess.assert_called_once()
+
+    def test_private_configuration_is_explicit(self):
+        build_snapshot(self.db, [read_table(PLATE)])
+        with patch.dict(os.environ, {"EVIDENCE_DB": str(self.db), "REVIEW_MODEL": "remote",
+                                    "TYPESAFE_API_KEY": "blocked", "OPENAI_API_KEY": "blocked"}, clear=True):
+            repo = configured_repository()
+            self.addCleanup(repo.close)
+            self.assertIsInstance(repo, AssayRepository)
+            self.assertIsInstance(configured_verifier(), UnavailableVerifier)
+            with patch.dict(os.environ, {"EVIDENCE_FILE": str(PLATE)}), self.assertRaises(ValueError):
+                configured_repository()
