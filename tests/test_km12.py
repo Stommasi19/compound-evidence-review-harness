@@ -1,11 +1,15 @@
 import argparse
+import hashlib
 import json
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 from evidence_review import km12
 from evidence_review.config import PACKAGE, recorder_repository
+from evidence_review.diann import matrix_results
 from evidence_review.mcp_server import create_server
 from evidence_review.providers import UnavailableVerifier
 from examples.investigate import initial_revision
@@ -13,6 +17,18 @@ from examples.capture_codex import agent_instructions, approved_queries, literat
 
 
 class PublicPanelTests(unittest.IsolatedAsyncioTestCase):
+    def test_pinned_matrix_rejects_an_edited_reading_before_yielding_any_rows(self):
+        with TemporaryDirectory() as folder:
+            path, manifest = Path(folder) / "panel.tsv", Path(folder) / "runs.csv"
+            manifest.write_text("run,compound,condition,replicate\nrun,C,lysate,1\n")
+            path.write_bytes(b"Protein.Group\trun\nP1\t3\nP2\t4\n")
+            expected = hashlib.sha256(path.read_bytes()).hexdigest()
+            first, second = matrix_results(path, manifest, expected_sha256=expected)
+            self.assertEqual([first["value"], second["value"]], ["3", "4"])
+            path.write_bytes(b"Protein.Group\trun\nP1\t3\nP2\t9\n")
+            with self.assertRaises(ValueError):
+                next(matrix_results(path, manifest, expected_sha256=expected))
+
     def test_public_query_and_vocabulary_exclude_results_and_private_sources(self):
         parser = argparse.ArgumentParser()
         literature_options(parser)

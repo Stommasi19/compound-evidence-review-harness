@@ -2,7 +2,6 @@
 
 import argparse
 import csv
-import hashlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -11,8 +10,6 @@ from evidence_review.km12 import ARCHIVE, MATRICES, TARGETS
 
 
 def select(matrix: Path, fraction: str):
-    if hashlib.sha256(matrix.read_bytes()).hexdigest() != MATRICES[fraction]:
-        raise ValueError(f"Unexpected PXD065035 file or revision for {matrix.name}.")
     with TemporaryDirectory() as tmp:
         manifest = Path(tmp) / "samples.csv"
         with manifest.open("w", newline="", encoding="utf-8") as output:
@@ -23,7 +20,7 @@ def select(matrix: Path, fraction: str):
                 for rep in range(1, 4):
                     run = f"241220_{code}_2hr_{fraction.capitalize()}_REP{rep}.d"
                     writer.writerow([run, drug, f"KM12 {fraction} 2h {dose}", rep, "reference", ARCHIVE + matrix.name])
-        for result in matrix_results(matrix, manifest):
+        for result in matrix_results(matrix, manifest, expected_sha256=MATRICES[fraction]):
             if result["protein"] in TARGETS:
                 yield result
 
