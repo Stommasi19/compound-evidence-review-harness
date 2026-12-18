@@ -1,0 +1,78 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from evidence_review.config import PACKAGE
+from evidence_review.contracts import Verdict
+from evidence_review.investigations import Investigations
+from examples.investigate import describe, initial_revision, investigation_server
+
+
+def recording():
+    return json.loads((PACKAGE / "web" / "codex-stat6.json").read_text())
+
+
+class RecordingTests(unittest.TestCase):
+    def test_import_preserves_sources_citations_and_usage(self):
+        run = recording()
+        initial = initial_revision(run, ["Review the reported conditions."])
+        self.assertEqual(len(initial.findings), 4)
+        self.assertEqual(initial.verifier_calls, 3)
+        self.assertEqual(len(initial.evidence), 4)
+        checks = [call for call in run["calls"] if call["tool"] == "verify_claim"]
+        for finding, call in zip(initial.findings.values(), checks, strict=True):
+            self.assertEqual(finding.claim.evidence_ids, call["arguments"]["evidence_ids"])
+            self.assertEqual(finding.verdict.status, call["result"]["status"])
+            self.assertEqual(finding.context_ids, [row["evidence_id"] for row in call["result"]["evidence"]])
+        self.assertIn("Review the reported conditions.", describe(initial))
+
+    def test_changed_dataset_or_observation_cannot_pass_as_public(self):
+        run = recording()
+        run["calls"][0]["result"]["revision"] = "unrelated"
+        with self.assertRaisesRegex(ValueError, "dataset revision"):
+            initial_revision(run, [])
+        run = recording()
+        run["calls"][0]["result"]["records"][0]["observation"] = "Changed"
+        with self.assertRaisesRegex(ValueError, "differs"):
+            initial_revision(run, [])
+
+    def test_partial_capture_keeps_usable_evidence_and_discloses_gaps(self):
+        run = recording()
+        run["calls"] = run["calls"][:2]
+        run["calls"][0]["result"]["matched"] = 50
+        run["calls"].append({"tool": "search_evidence", "arguments": {}, "result": {"error": "lookup failed"}})
+        saved = initial_revision(run, [])
+        self.assertTrue(saved.evidence)
+        self.assertFalse(saved.findings)
+        self.assertEqual(saved.verifier_calls, 0)
+        self.assertEqual(len(saved.gaps), 3)
+        self.assertIn("Incomplete retrieval", describe(saved))
+
+
+class InvestigationServerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_recheck_one_public_finding_and_reopen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "review.db"
+            store = Investigations(path)
+            initial = store.start(initial_revision(recording(), []))
+            server = investigation_server(store, initial.investigation_id)
+            decision = {
+                "base": 1, "selected": ["C2"], "flagged": ["C1"],
+                "judgment": "Narrow the claim.", "reasoning": "Consider the scope of the top ten.",
+            }
+            with patch("examples.investigate.CodexVerifier") as adapter:
+                adapter.return_value.assess.return_value = Verdict(
+                    status="supported", reason="Limited to the mean.", verifier="Codex",
+                )
+                changed, _ = await server.call_tool("reassess_findings", decision)
+                adapter.assert_called_once_with(review_note=decision["reasoning"])
+                adapter.return_value.assess.assert_called_once()
+            reopened = investigation_server(Investigations(path), initial.investigation_id)
+            diff, _ = await reopened.call_tool("compare_revisions", {"before": 1, "after": 2})
+            self.assertEqual(diff[0].text, changed[0].text)
+            self.assertIn("New evidence not reviewed", diff[0].text)
+            self.assertIn("Narrow the claim.", diff[0].text)
+            original, _ = await reopened.call_tool("inspect_revision", {"number": 1})
+            self.assertEqual(original[0].text, describe(initial))

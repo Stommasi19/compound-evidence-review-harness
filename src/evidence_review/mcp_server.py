@@ -6,8 +6,8 @@ from mcp.server.fastmcp import FastMCP
 
 from .config import configured_repository, configured_verifier
 from .contracts import Claim, ReviewInput, Verifier
+from .ledger import Ledger, evaluate
 from .repository import EvidenceRepository
-from .review import Ledger, evaluate
 
 
 def create_server(
