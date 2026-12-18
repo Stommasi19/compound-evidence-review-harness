@@ -28,6 +28,23 @@ class RecordingTests(unittest.TestCase):
             self.assertEqual(finding.context_ids, [row["evidence_id"] for row in call["result"]["evidence"]])
         self.assertIn("Review the reported conditions.", describe(initial))
 
+    def test_import_rechecks_supported_claims_without_codex_or_pair_queries(self):
+        with (
+            patch("examples.investigate.CodexVerifier") as verifier,
+            patch("evidence_review.repository.SqliteRepository.search") as search,
+        ):
+            initial_revision(recording(), [])
+            for field, value in (("claim_kind", "direct_binding"), ("compound", "AK-1690"),
+                                 ("protein", "ERK"), ("verifier", "ledger"), ("evidence_ids", ["pdb-9big"])):
+                with self.subTest(field=field):
+                    run = recording()
+                    check = next(call for call in run["calls"] if call["result"].get("publishable"))
+                    check["result" if field == "verifier" else "arguments"][field] = value
+                    with self.assertRaises(ValueError):
+                        initial_revision(run, [])
+            verifier.assert_not_called()
+            search.assert_not_called()
+
     def test_changed_dataset_or_observation_cannot_pass_as_public(self):
         run = recording()
         run["calls"][0]["result"]["revision"] = "unrelated"

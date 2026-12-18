@@ -1,6 +1,7 @@
 """Save a public Codex recording, inspect revisions and request selective reassessment."""
 
 import argparse
+from dataclasses import dataclass
 import json
 from pathlib import Path
 import sqlite3
@@ -9,11 +10,12 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
 from evidence_review.config import public_repository
-from evidence_review.contracts import Claim, Verdict
+from evidence_review.contracts import Claim, ReviewInput, Verdict
 from evidence_review.europe_pmc import Paper, Passage
 from evidence_review.investigations import Challenge, Finding, Investigations, Revision, comparison
+from evidence_review.ledger import MAX_PAIR_RECORDS, Ledger, evaluate
 from evidence_review.literature import TOOLS as LITERATURE_TOOLS, LiteratureRepository, extract
-from evidence_review.repository import Evidence
+from evidence_review.repository import Evidence, pair_key, target_labels
 from examples.capture_codex import CodexVerifier, approved_queries, capture, literature_options
 
 
@@ -62,6 +64,35 @@ class RecordedLiterature:
         raise ValueError("Unexpected literature tool.")
 
 
+@dataclass
+class RecordedVerifier:
+    """Supply the recorded assessment only after the live ledger checks pass."""
+
+    verdict: Verdict
+
+    def assess(self, claim: Claim, cited: list[Evidence], context: list[Evidence]) -> Verdict:
+        return self.verdict
+
+
+def validate_support(finding: Finding, repo: LiteratureRepository, evidence: dict[str, Evidence]) -> None:
+    claim = finding.claim
+    compound, protein = pair_key(claim.compound, claim.protein)
+    matching = [
+        row for row in evidence.values() if row.evidence_id not in repo.extracted
+        and row.compound.casefold() == compound and protein in target_labels(row.protein)
+    ]
+    matching.extend(repo.literature_for(compound, protein))
+    if finding.verdict.verifier != "Codex" or sorted(finding.context_ids) != sorted(r.evidence_id for r in matching):
+        raise ValueError("Supported claim differs from the recorded pair context or verifier.")
+    request = ReviewInput(compounds=[claim.compound], protein=claim.protein, question=claim.statement[:500])
+    ledger = Ledger(repo, request, records=evidence, pairs={compound: matching})
+    if len(matching) > MAX_PAIR_RECORDS:
+        ledger.truncated.add(compound)
+    checked = evaluate(claim, ledger, RecordedVerifier(finding.verdict))
+    if not checked.publishable:
+        raise ValueError(checked.reason)
+
+
 def initial_revision(run: dict, assumptions: list[str]) -> Revision:
     """Import the observed calls without replaying model requests or trusting a summary as evidence."""
     if run.get("format") != "codex-mcp-v1" or not run.get("calls") or not run.get("answer"):
@@ -96,34 +127,39 @@ def initial_revision(run: dict, assumptions: list[str]) -> Revision:
                 initial.gaps.append(f"Incomplete retrieval for {pair}. Review the remaining records.")
         elif tool == "verify_claim":
             rows = result["evidence"]
+        else:
+            raise ValueError(f"Unexpected tool {tool}.")
+        for item in rows:
+            record = Evidence.model_validate(item)
+            if (initial.evidence.get(record.evidence_id) or repo.get(record.evidence_id)) != record:
+                raise ValueError("Evidence differs from the public dataset.")
+            initial.evidence[record.evidence_id] = record
+        if tool == "verify_claim":
             claim = Claim(kind=args["claim_kind"], compound=args["compound"], protein=args["protein"],
                           statement=args["statement"], evidence_ids=args["evidence_ids"])
             verdict = Verdict.model_validate(result)
             if verdict.verifier not in {"ledger", "Codex"} or result["publishable"] != verdict.publishable:
                 raise ValueError("Inconsistent recorded verdict.")
-            if verdict.publishable and not set(claim.evidence_ids) <= {row["evidence_id"] for row in rows}:
-                raise ValueError("Supported claim lacks its recorded citations.")
             if verdict.verifier == "Codex":
                 initial.verifier_calls += 1
-            initial.findings[f"C{len(initial.findings) + 1}"] = Finding(
+            finding = Finding(
                 claim=claim, verdict=verdict, context_ids=[row["evidence_id"] for row in rows],
             )
-        else:
-            raise ValueError(f"Unexpected tool {tool}.")
-        for item in rows:
-            record = Evidence.model_validate(item)
-            if repo.get(record.evidence_id) != record:
-                raise ValueError("Evidence differs from the public dataset.")
-            initial.evidence[record.evidence_id] = record
+            if verdict.publishable:
+                validate_support(finding, repo, initial.evidence)
+            initial.findings[f"C{len(initial.findings) + 1}"] = finding
     for paper_id, total in literature.totals.items():
         seen = sum(p.paper_id == paper_id for p in literature.passages.values())
         if seen < total:
             initial.gaps.append(f"{paper_id} · Read {seen} of {total} passages. Inspect the remaining passages.")
-    for finding in initial.findings.values():
-        claim = finding.claim
-        if any(r.evidence_id in repo.extracted and r.evidence_id not in finding.context_ids
-               for r in repo.search(claim.compound, claim.protein)):
-            finding.pending = True
+    if repo.extracted:
+        extracted_ids = {}
+        for finding in initial.findings.values():
+            key = pair_key(finding.claim.compound, finding.claim.protein)
+            if key not in extracted_ids:
+                extracted_ids[key] = {row.evidence_id for row in repo.literature_for(*key)}
+            if extracted_ids[key].difference(finding.context_ids):
+                finding.pending = True
     if not initial.findings:
         initial.gaps.append("No claims assessed. Clarify the question or supply more evidence.")
     return initial
