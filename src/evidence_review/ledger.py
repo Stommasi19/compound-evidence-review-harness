@@ -29,6 +29,14 @@ class Ledger:
     on_step: Callable[[ReviewStep], None] | None = None
     verifier_calls: int = 0
 
+    @classmethod
+    def for_claim(cls, repository: EvidenceRepository, claim: Claim) -> "Ledger":
+        """Build the same bounded context for live checks, replay and reassessment."""
+        request = ReviewInput(compounds=[claim.compound], protein=claim.protein, question=claim.statement[:500])
+        ledger = cls(repository, request)
+        ledger.search(claim.compound, claim.protein)
+        return ledger
+
     def record(self, title: str, detail: str, evidence: list[Evidence] | None = None) -> None:
         step = ReviewStep(title=title, detail=detail, evidence=evidence or [])
         self.steps.append(step)

@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .contracts import Claim, ReviewInput, Verdict, Verifier
+from .contracts import Claim, Verdict, Verifier
 from .ledger import Ledger, evaluate
 from .repository import Evidence, EvidenceRepository
 
@@ -143,10 +143,7 @@ class Investigations:
                     current.findings[key] = old.model_copy(update={"pending": True})
                 continue
 
-            ledger = Ledger(repository, ReviewInput(
-                compounds=[claim.compound], protein=claim.protein, question=previous.question,
-            ))
-            ledger.search(claim.compound, claim.protein)
+            ledger = Ledger.for_claim(repository, claim)
             current.evidence.update(ledger.records)
             if not ledger.records:
                 message = f"No matching records for {claim.compound} / {claim.protein}. Check the source or labels."
