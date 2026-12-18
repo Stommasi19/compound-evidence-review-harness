@@ -1,6 +1,6 @@
 # Running investigations and importing data
 
-[Return to the demo](../README.md) · [Install the project](../README.md#run-locally) · [Connect an agent](../README.md#use-an-existing-agent)
+[Return to the demo](../README.md) · [Install the project](../README.md#run-locally) · [Connect an agent](#connect-an-agent)
 
 Run these commands from the repository root with the virtual environment active. The bundled recordings replay offline. A fresh recording or model recheck sends public data to Codex and uses your allowance.
 
@@ -9,6 +9,27 @@ Run these commands from the repository root with the virtual environment active.
 - [Import assay results](#work-with-local-assay-data) or [export a DIA-NN matrix](#import-a-dia-nn-protein-group-matrix)
 - [Search Europe PMC](#look-up-a-paper-outside-the-local-dataset) and [review data access](#control-what-leaves-the-machine)
 - [Run the scripted examples](#scripted-walkthrough) or [configure a model](#configure-live-mode)
+
+## Connect an agent
+
+After [installation](../README.md#run-locally), register the read-only server from the repository root. The client launches it over stdio. You can skip the web app.
+
+**Claude Code**
+
+```sh
+claude mcp add --transport stdio compound-evidence -- "$PWD/.venv/bin/evidence-mcp"
+claude mcp get compound-evidence
+```
+
+**Codex**
+
+```sh
+codex mcp add compound-evidence -- "$PWD/.venv/bin/evidence-mcp"
+```
+
+Start the client in this repository. Run the [investigation skill](../.agents/skills/investigate-evidence/SKILL.md) with `/investigate-evidence` in Claude Code or `$investigate-evidence` in Codex. Supply your question and name the compounds and protein.
+
+The local citation checks work without an API key. Without a [configured verifier](#configure-live-mode), claims that pass those checks return `unavailable`. The client can read the configured dataset even when remote verification is disabled. [Review data access](#control-what-leaves-the-machine) before connecting private data.
 
 ## KM12 case study
 
