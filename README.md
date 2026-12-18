@@ -26,6 +26,51 @@ This uses your Codex allowance for the agent and each model check. The question 
 
 The two sessions share a model provider and can make the same mistake. The instructions include evidence rules. A supported verdict applies to a specific statement in context. The final summary is written by the agent. New runs may differ.
 
+## Work with local assay data
+
+SQLite can now store numerical results from several assays in one read-only dataset. Each result retains the run, sample, condition, replicate, original units, source file fingerprint and row. Processed values can cite their raw inputs. Literature lookups and investigation history remain separate.
+
+After [local setup](#run-locally), build a snapshot from the examples. Use a new output name for each version.
+
+```sh
+python -m evidence_review.assays .review/demo-assays.sqlite3 \
+  src/evidence_review/data/bindingdb.csv examples/assays/plate.csv \
+  --diann examples/assays/matrix.tsv examples/assays/samples.csv
+
+EVIDENCE_DB="$PWD/.review/demo-assays.sqlite3" evidence-mcp
+```
+
+The second command starts a stdio server for an MCP client. Set the same environment variable when launching the web app to use this database for configured live reviews. Leave `EVIDENCE_FILE` unset. The original curated examples remain available without configuration.
+
+| Source | What the 56-row demo contains | Question to try |
+| --- | --- | --- |
+| [BindingDB](src/evidence_review/data/bindingdb.md) | 50 published Kd measurements from one study, marked `reference` | What was measured for Dasatinib and EPHA2? Which construct? |
+| [Plate export](examples/assays/plate.csv) | Two synthetic raw signals and their reported mean | Which readings contribute to the mean for Example A and Target X? |
+| [DIA-NN matrix](examples/assays/matrix.tsv) | Three synthetic protein-group quantities from two runs | What else was measured for Example A and Target X? |
+
+Ask the agent to use `search_evidence`, then `get_source` on a result and each ID under `measurement.derived_from`. The plate mean of 156.35 RFU links to 0 and 312.7 RFU. The database records the supplied mean and its inputs. It does not calculate or validate the analysis. For large pairs, pass `next_offset` as `offset` to inspect the next page. Verification stays incomplete above the 24-record context limit.
+
+For new measurement rows, only a processed `binding` assay with an exact positive `Kd` in recognized molar units qualifies for the direct-binding gate. A verifier still checks the precise claim and conditions. Activity, abundance and raw intensity remain visible alongside it. The database keeps the original values and units without averaging across assays.
+
+### Try the public assay panel with Codex
+
+```sh
+python examples/capture_codex.py --assay-demo --local-only --output .review/panel.json \
+  'What binding measurement is reported for Dasatinib and the EPHA2 kinase domain? Check the exact claim against the recorded result. What can we conclude about the full-length protein?'
+python -m examples.investigate start --recording .review/panel.json
+```
+
+The public recorder builds an isolated SQLite copy of the bundled reference panel. It ignores private databases and custom CSV settings. In a live run Codex supported the [0.85 nM domain measurement](https://bindingdb.org/rwd/jsp/dbsearch/Summary_ki.jsp?entryid=50038921&ki_result_id=50897906&reactant_set_id=50897906) and marked both full-length claims insufficient. Open the JSON in **Replay Codex runs** to inspect the result and verdicts. Omit `--local-only` to enable the approved public searches too.
+
+### Import your own results
+
+- Copy the [plate CSV layout](examples/assays/plate.csv) for a tabular export. Supply a unique run per source and assay. Each `result_id` is unique within a run. Use `raw` or `processed` for stage and `local`, `reference` or `synthetic` for origin. Use a finite numeric value, a comparison operator (`=`, `<`, `<=`, `>`, `>=`) and units. A zero in a raw signal is retained. Generic assay labels are accepted.
+- The optional `derived_from` column lists raw result IDs separated by `|`, within the same file, run, compound and target. Use an optional HTTP(S) `source_url` for a linked record. A local file needs no public URL. Keep the original files alongside the database to check their hashes.
+- Repeat `--diann MATRIX MANIFEST` for additional matrices. Use [this sample manifest](examples/assays/samples.csv), matching each run to a matrix column. Origin defaults to `local`. The importer retains both file hashes. It skips DIA-NN missing and zero quantities and preserves ambiguous protein groups. The legacy CSV exporter below remains available.
+- The importer handles tabular exports only. Keep proprietary instrument binaries in their original storage. A new build either publishes a complete snapshot or fails without overwriting the previous one. Open a new server session on the desired snapshot. The separate investigation database stores the records reviewed in each revision.
+
+Keep private exports and databases under the ignored `.review/` directory. An MCP client can read the configured data, so use an approved client. External model verification and drafting with custom data require `EVIDENCE_ALLOW_REMOTE=1`. The standalone MCP server only enables literature tools when you supply approved public queries.
+
 ## Look up a paper outside the local dataset
 
 The recorder and `investigate start --question` ask Codex to search Europe PMC for relevant information even if the local evidence agrees. By default they allow exact queries for the bundled public compound and target pairs. For another topic, use `--public-query` to replace those defaults with one or more approved queries. Repeat the flag for each query.
@@ -87,7 +132,7 @@ codex mcp add investigation-review -- "$PWD/.venv/bin/python" -m examples.invest
 
 Ask the agent to call `inspect_revision`, explain which claims share evidence and wait for your choice. Use `reassess_findings` with the base revision and your selected IDs, then `compare_revisions`. Review the requested IDs before approving a write. The server checks the base revision and IDs. The client controls human approval. The original `evidence-mcp` server remains read-only.
 
-Use **public data only**. The demo stores snapshots in `.review/investigations.sqlite3` by default. Rechecking sends the claim, matching public evidence and your reason to Codex. A connected agent can read the chosen investigation, including your notes. Only import trusted recordings. The importer checks public evidence records against the bundled dataset, but cannot authenticate a recording's author or model verdicts. These commands work independently of the web review audit log.
+Use **public data only**. The demo stores snapshots in `.review/investigations.sqlite3` by default. Rechecking sends the claim, matching public evidence and your reason to Codex. A connected agent can read the chosen investigation, including your notes. Only import trusted recordings. The importer checks public evidence records against the selected bundled dataset, but cannot authenticate a recording's author or model verdicts. These commands work independently of the web review audit log.
 
 ## Scripted walkthrough
 
